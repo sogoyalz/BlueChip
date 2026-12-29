@@ -25,6 +25,7 @@ import { authLimiter, generalLimiter } from "./middlewares/rateLimit";
 import accountRoute from "./routes/AccountRoute";
 import { migrate } from "./migrations";
 import { installShutdownHandlers } from "./lifecycle";
+import { connectWithRetry, isApiReady, requireApiReady, setApiReady } from "./startup";
 import { requireCsrfHeader } from "./middlewares/csrf";
 import { isWsConnected } from "./services/geminiWs";
 import { SYMBOLS } from "./config/symbols";
@@ -96,6 +97,7 @@ app.use(
     credentials: true, // <-- REQUIRED so cookies are allowed
   })
 );
+app.use(requireApiReady); // after CORS, so the browser can read the 503
 app.use(bodyParser.json({ limit: "10kb" })); // no endpoint needs big bodies
 app.use(cookieParser());
 app.use(generalLimiter);
@@ -130,7 +132,7 @@ app.get("/healthz", (_req, res) => {
 
 app.get("/livez", (_req, res) => res.json({ ok: true }));
 app.get("/readyz", (_req, res) => {
-  const databaseReady = mongoose.connection.readyState === 1;
+  const databaseReady = isApiReady() && mongoose.connection.readyState === 1;
   res.status(databaseReady ? 200 : 503).json({
     ready: databaseReady,
     marketDataFresh: SYMBOLS.some(s => isFresh(s.symbol)),
@@ -168,13 +170,19 @@ const start = async (): Promise<void> => {
     }
     operatorIds(); // Refuse a malformed operator allowlist before serving traffic.
     const listener = process.env.STATIC_SITE_ROOT ? createHostedApp(app, process.env.STATIC_SITE_ROOT) : app;
-    await mongoose.connect(uri);
+    // Listen before connecting: the static pages must not depend on MongoDB.
+    setApiReady(false);
+    const server = listener.listen(PORT, () => {
+      console.log(`app started on port ${PORT}`);
+    });
+    const isShuttingDown = installShutdownHandlers(server);
+    if (!(await connectWithRetry(() => mongoose.connect(uri), { shouldStop: isShuttingDown }))) return;
     console.log("db connected");
     if (process.env.RUN_MIGRATIONS === "true") {
       console.log("RUN_MIGRATIONS=true — running one-shot data-model migration");
       await migrate();
     }
-    // Do not take traffic until the unique intent index protects submissions.
+    // Do not take API traffic until the unique intent index protects submissions.
     await OrdersModel.createIndexes();
     // Drop curated symbols Gemini no longer trades, then start the shared
     // price poller. Only when run directly — tests import app without timers.
@@ -186,12 +194,10 @@ const start = async (): Promise<void> => {
     startOrderSync();
     startSnapshots();
     startSseBroadcast();
-    const server = listener.listen(PORT, () => {
-      console.log(`app started on port ${PORT}`);
-    });
-    installShutdownHandlers(server);
+    setApiReady(true);
+    console.log("api ready");
   } catch (err) {
-    console.error("Failed to connect to the database:", err);
+    console.error("Failed to start:", err);
     process.exit(1);
   }
 };

@@ -8,7 +8,8 @@ services:
     plan: free
     dockerfilePath: ./deploy/Dockerfile
     dockerContext: .
-    healthCheckPath: /backend/readyz
+    # Liveness, not readiness: a database outage must not take the pages down.
+    healthCheckPath: /backend/livez
     numInstances: 1
     autoDeployTrigger: 'off'
     envVars:

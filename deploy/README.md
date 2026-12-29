@@ -64,7 +64,7 @@ This explicitly creates at most two BTC sandbox limit orders, each capped at $5 
 
 ## Render Free deployment
 
-`render.yaml` defines exactly one Docker web service with `plan: free` and automatic deploys disabled. The Dockerfile’s final target is `fullstack`; it includes the landing and dashboard builds and mounts the API at `/backend/`. Render supplies managed HTTPS and an `onrender.com` hostname. Its external URL is used as the default allowed CORS origin. The readiness path is `/backend/readyz`. No paid worker, disk, database, additional instance, or custom domain is provisioned.
+`render.yaml` defines exactly one Docker web service with `plan: free` and automatic deploys disabled. The Dockerfile’s final target is `fullstack`; it includes the landing and dashboard builds and mounts the API at `/backend/`. Render supplies managed HTTPS and an `onrender.com` hostname. Its external URL is used as the default allowed CORS origin. The health check path is `/backend/livez`, so the pages stay up during a database outage; `/backend/readyz` reports whether the API can work. No paid worker, disk, database, additional instance, or custom domain is provisioned.
 
 Set server-only `MONGO_URL`, a newly generated production `TOKEN_KEY`, `GEMINI_API_KEY`, `GEMINI_API_SECRET`, and `OPERATOR_USER_IDS`. Keep production mode, SameSite=Lax, and `RUN_MIGRATIONS=false`. The existing local backend must be stopped before the cloud backend uses the same Gemini key. Store secrets in Render's private environment settings; never in source or frontend build variables.
 

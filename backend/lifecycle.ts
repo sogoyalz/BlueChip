@@ -24,8 +24,11 @@ const SHUTDOWN_TIMEOUT_MS = 10_000;
  * SSE streams are ended explicitly (see stopSseBroadcast) because an HTTP
  * server will not finish closing while any connection is still open, and these
  * are held open indefinitely by design.
+ *
+ * Returns a check for whether shutdown has begun, so a boot still in progress
+ * does not start new work.
  */
-export function installShutdownHandlers(server: { close(cb: (err?: Error) => void): void }): void {
+export function installShutdownHandlers(server: { close(cb: (err?: Error) => void): void }): () => boolean {
   let shuttingDown = false;
 
   const shutdown = async (signal: string): Promise<void> => {
@@ -58,5 +61,6 @@ export function installShutdownHandlers(server: { close(cb: (err?: Error) => voi
 
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
   process.on("SIGINT", () => void shutdown("SIGINT"));
+  return () => shuttingDown;
 }
 
