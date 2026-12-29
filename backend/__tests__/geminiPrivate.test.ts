@@ -339,6 +339,18 @@ describe("whether the exchange accepts our key", () => {
     errors.mockRestore();
   });
 
+  test("a pasted key is cleaned up, and a refusal describes it without revealing it", async () => {
+    const errors = jest.spyOn(console, "error").mockImplementation(() => {});
+    process.env.GEMINI_API_KEY = ' "account-abc123"\n';
+    const mock = jest.fn().mockResolvedValue(reply(400, { reason: "InvalidApiKey" }));
+    await expect(load(mock).getGeminiActiveOrders()).rejects.toThrow(/credentials/);
+    expect(mock.mock.calls[0][1].headers["X-GEMINI-APIKEY"]).toBe("account-abc123");
+    const logged = JSON.stringify(errors.mock.calls);
+    expect(logged).toMatch(/keyKind[^a-z]+account/);
+    expect(logged).not.toContain("abc123");
+    errors.mockRestore();
+  });
+
   test("a refused order says nothing about the key", async () => {
     const gemini = load(jest.fn().mockResolvedValue(reply(406, { reason: "InsufficientFunds" })));
     await expect(gemini.getGeminiActiveOrders()).rejects.toThrow();

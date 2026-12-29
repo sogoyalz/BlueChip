@@ -128,7 +128,7 @@ const Summary = () => {
       up: series[series.length - 1] >= series[0],
       series,
     };
-  }, [history, portfolioValue, accountKnown]);
+  }, [history]);
 
   // The chart is a bare <svg> of two paths: without this a screen reader is
   // told there is a graphic and nothing about what it shows.

@@ -127,6 +127,32 @@ const Orders = () => {
     fetchOrders(false);
   };
 
+  const [exporting, setExporting] = useState(false);
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const res = await axios.get<Blob>(`${API_URL}/api/orders/export.csv`, {
+        withCredentials: true,
+        params: { status: filter },
+        responseType: "blob",
+      });
+      const url = URL.createObjectURL(res.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "bluechip-orders.csv";
+      link.click();
+      // Safari reads the file after click() returns.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (res.headers?.["x-export-truncated"] === "true") {
+        toast.info("Only your 10,000 newest orders were exported.");
+      }
+    } catch {
+      toast.error("Could not export orders.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const columns: Column<Order>[] = [
     { key: "symbol", label: "Asset" },
     { key: "type", label: "Type" },
@@ -233,6 +259,9 @@ const Orders = () => {
           <option value="pending">Awaiting confirmation</option>
         </select>
       </label>
+      <button className="btn btn-grey btn-small order-export" disabled={exporting || !totalOrders} onClick={handleExport}>
+        {exporting ? "Exporting…" : "Export CSV"}
+      </button>
       {allOrders.some(order => order.status === "UNKNOWN" || order.status === "PENDING") && (
         <p role="status">Some orders are awaiting exchange confirmation. They remain tracked; do not place replacements.</p>
       )}

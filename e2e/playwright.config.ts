@@ -30,9 +30,13 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   // WebKit is Safari's engine, and the closest this suite gets to an iPhone.
-  // Firefox isn't here: its Playwright build does not start on every machine.
+  // Firefox runs on CI. Its Playwright build does not start on every machine, so
+  // locally it is opt-in: E2E_FIREFOX=1.
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    ...(process.env.CI || process.env.E2E_FIREFOX
+      ? [{ name: "firefox", use: { ...devices["Desktop Firefox"] } }]
+      : []),
   ],
 });

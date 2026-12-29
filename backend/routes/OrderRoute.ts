@@ -1,4 +1,4 @@
-import { Response, Router } from "express";
+import { Request, Response, Router } from "express";
 import { Types, trusted } from "mongoose";
 import { OrdersModel } from "../model/OrdersModel";
 import { verifyToken } from "../middlewares/AuthMiddleware";
@@ -7,6 +7,7 @@ import { OrderError, placeOrder, cancelOrder } from "../services/orderEngine";
 import { clearBalancesCache, GeminiUnavailableError } from "../services/geminiPrivate";
 import { snapshotNow } from "../services/snapshots";
 import { applyObservation, RESTING_STATUSES } from "../services/orderState";
+import { ordersCsv } from "../util/ordersCsv";
 import { log } from "../util/logger";
 import { IOrder } from "../schemas/OrdersSchema";
 
@@ -15,6 +16,22 @@ const router = Router();
 // One page of orders. Bounded so a long history cannot make the response
 // unbounded; the true total travels in X-Total-Count.
 const ORDER_PAGE_SIZE = 100;
+
+const EXPORT_MAX_ROWS = 10_000;
+
+/** The caller's own orders, narrowed by ?status and ?symbol. A string is the reason it's invalid. */
+function orderFilter(req: Request): Record<string, unknown> | string {
+  const { status, symbol } = req.query;
+  const filter: Record<string, unknown> = { userId: req.user!._id };
+  if (status === "open") filter.status = trusted({ $in: RESTING_STATUSES });
+  else if (status === "pending") filter.status = trusted({ $in: ["PENDING", "UNKNOWN"] });
+  else if (status !== undefined && status !== "all") return "status must be all, open or pending";
+  if (symbol !== undefined) {
+    if (typeof symbol !== "string" || !/^[A-Za-z0-9]{3,20}$/.test(symbol)) return "Invalid symbol filter";
+    filter.symbol = symbol.toUpperCase();
+  }
+  return filter;
+}
 
 function orderSummary(order: IOrder & { _id?: unknown }) {
   return {
@@ -69,20 +86,8 @@ router.post("/api/orders", verifyToken, orderLimiter, async (req, res) => {
 // remainder is on the book, not just untouched OPEN ones.
 router.get("/api/orders", verifyToken, async (req, res) => {
   try {
-    const filter: Record<string, unknown> = { userId: req.user!._id };
-    if (req.query.status === "open") {
-      filter.status = trusted({ $in: RESTING_STATUSES });
-    } else if (req.query.status === "pending") {
-      filter.status = trusted({ $in: ["PENDING", "UNKNOWN"] });
-    } else if (req.query.status !== undefined && req.query.status !== "all") {
-      res.status(400).json({ message: "status must be all, open or pending" }); return;
-    }
-    if (req.query.symbol !== undefined) {
-      if (typeof req.query.symbol !== "string" || !/^[A-Za-z0-9]{3,20}$/.test(req.query.symbol)) {
-        res.status(400).json({ message: "Invalid symbol filter" }); return;
-      }
-      filter.symbol = req.query.symbol.toUpperCase();
-    }
+    const filter = orderFilter(req);
+    if (typeof filter === "string") { res.status(400).json({ message: filter }); return; }
     const pageFilter = { ...filter };
     if (req.query.cursor !== undefined) {
       try {
@@ -113,6 +118,27 @@ router.get("/api/orders", verifyToken, async (req, res) => {
   } catch (err) {
     log.error("orders.list_failed", { userId: String(req.user?._id), err: err as Error });
     res.status(500).json({ message: "Failed to fetch orders" });
+  }
+});
+
+// The same list as a spreadsheet file, newest first.
+router.get("/api/orders/export.csv", verifyToken, orderLimiter, async (req, res) => {
+  try {
+    const filter = orderFilter(req);
+    if (typeof filter === "string") { res.status(400).json({ message: filter }); return; }
+    const found = await OrdersModel.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(EXPORT_MAX_ROWS + 1)
+      .select("-recentEvents")
+      .lean();
+    // Say so rather than hand over a partial file that looks complete.
+    res.set("X-Export-Truncated", String(found.length > EXPORT_MAX_ROWS));
+    res.set("Content-Disposition", 'attachment; filename="bluechip-orders.csv"');
+    res.set("Cache-Control", "no-store");
+    res.type("text/csv").send(ordersCsv(found.slice(0, EXPORT_MAX_ROWS)));
+  } catch (err) {
+    log.error("orders.export_failed", { userId: String(req.user?._id), err: err as Error });
+    res.status(500).json({ message: "Failed to export orders" });
   }
 });
 

@@ -9,7 +9,7 @@ const topics = [
   { title: "Prices and delayed data", text: "Prices arrive from Gemini through the server. The Live / Delayed indicator tracks price age. Order placement pauses when its market price is stale. An unavailable chart or order book is labelled rather than presented as fresh." },
   { title: "Balances and buying power", text: "Cash balance includes money held for open buy orders. Buying power is the amount available for another trade. Portfolio value includes cash and priced holdings; it is unavailable when a position cannot be valued reliably." },
   { title: "Portfolio history and market movement", text: "The chart uses recorded shared-account snapshots. A new account may have no history yet. The estimated 24-hour move applies market changes to current holdings; it is not realized profit or purchase-cost performance." },
-  { title: "Account access", text: "Log in with your registered email and password. Logging out revokes existing sessions. Self-service password recovery is not available yet. Never reuse a password from a real financial account." },
+  { title: "Account access", text: "Log in with your registered email and password. Logging out revokes existing sessions. To be able to reset a forgotten password, open Account in the dashboard and create a recovery code before you need it. There is no email reset, so without that code a forgotten password cannot be recovered. Never reuse a password from a real financial account." },
   { title: "Developer access", text: "Prices, symbols, candles, and depth are public market-data endpoints. Account data and order history require authentication. Requests are rate limited; order submissions must include the CSRF header and should use a stable request ID for retries." },
 ];
 

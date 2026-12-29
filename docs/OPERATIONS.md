@@ -2,7 +2,7 @@
 
 ## Runtime and local commands
 
-Use Node 22.22.2 or newer; `.nvmrc` records the minimum development runtime. The root package is a command runner, not a replacement for the four application lockfiles. Configure `backend/.env` from its example, run `npm run setup`, then `npm run dev`. Use `npm run setup:browsers` before the first browser run. `npm run check` builds all apps and executes unit, database integration, and browser suites.
+Use Node 22.22.2 or newer; `.nvmrc` records the minimum development runtime. The root package runs commands and holds the linter; it is not a replacement for the four application lockfiles. Configure `backend/.env` from its example, run `npm run setup`, then `npm run dev`. Use `npm run setup:browsers` before the first browser run. `npm run check` builds all apps and executes unit, database integration, and browser suites.
 
 Tests use temporary databases. First runs may download mongod and the browsers; a local HTTP listener must be permitted. The browser stack uses only its explicitly enabled loopback exchange stub, including market metadata, and disables external WebSocket market data. It does not place live sandbox or production trades. Keep `MONITORING_WEBHOOK_URL` unset when running failure-injection tests against local fixtures.
 
@@ -60,11 +60,21 @@ Private exchange requests accept only `https://api.sandbox.gemini.com` (an optio
 
 New signup passwords are limited to 72 UTF-8 bytes because bcrypt does not authenticate suffixes beyond that bound. Existing login policy remains compatible to avoid silently locking legacy accounts out. Logout conditionally revokes only the presented token version, so replaying a previously revoked token cannot invalidate a later login. Self-service password reset is not implemented in this release and help content says so.
 
+## Forgotten passwords
+
+There is no email provider, so nobody can be sent a reset link. A signed-in user creates a one-time recovery code on the dashboard's Account page and uses it at `/reset-password`. Only a SHA-256 hash of the 120-bit code is stored. Resetting or changing a password ends other sessions and cancels the code. A user with neither a password nor a code cannot get back in, and accounts made before this release have no code until their owner creates one.
+
+## When the exchange refuses the key
+
+`InvalidApiKey` means Gemini does not know the key at all: it was deleted or disabled, belongs to the normal site instead of the sandbox, or was pasted wrongly. A wrong secret gives `InvalidSignature` instead. Creating another key changes nothing until it is saved in the host's settings and the service redeploys. In Render, a deploy caused by a settings change says so in the service's Events.
+
+Spaces, line breaks and quotes around a pasted key or secret are ignored. The `exchange.credentials_rejected` alert includes `keyKind`: `account` or `master` for a value shaped like a Gemini key, `other` for anything else, such as the secret pasted in the key's place. The key itself is never logged.
+
 ## Validation and remaining work
 
 Use the verification totals in the implementation status at the top of `BLUECHIP_ENGINEERING_PLAN.md`. Recovery tests exercise a real temporary MongoDB with exchange calls mocked, including concurrent same-key requests, lost responses, persisted interrupted intents, failed acknowledgement writes, payload conflicts, and more than 500 resting rows. History tests cover tied timestamps and ownership across pages.
 
-Future work includes investigated operator resolution workflows, exports, password recovery delivery, a migration ledger, full monitoring metrics, production backup/restore drills, deployment-domain checks, and measured capacity testing. Bounded recent activity and lookup scheduling are implemented below. Those are not implied by passing local tests. The initial dashboard bundle still needs measured optimization; no unsupported performance or user-count claim should be added to the resume.
+Future work includes investigated operator resolution workflows, password recovery by email, a migration ledger, full monitoring metrics, production backup/restore drills, deployment-domain checks, and measured capacity testing. Bounded recent activity and lookup scheduling are implemented below. Those are not implied by passing local tests. The initial dashboard bundle still needs measured optimization; no unsupported performance or user-count claim should be added to the resume.
 
 
 ## Order diagnostics and operator access

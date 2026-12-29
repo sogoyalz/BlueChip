@@ -23,21 +23,25 @@ phones and long browser sessions were not tested.
 the first fixes went live. It found 19 more problems. 18 are fixed; the live
 key is the other.
 
+**After the audit:** password recovery by one-time code, password change, CSV
+export of orders, a linter, and a 27% smaller first load of the dashboard's code
+(222 to 163 kB compressed). Scores below predate these.
+
 ## Tests
 
 | Component | Executed | Passed | Failed |
 |---|---|---|---|
-| Backend | 493 | 493 | 0 |
-| Dashboard | 248 | 248 | 0 |
-| Landing site | 37 | 37 | 0 |
-| Browser journeys, Chromium | 35 | 35 | 0 |
-| Browser journeys, WebKit | 35 | 35 | 0 |
+| Backend | 514 | 514 | 0 |
+| Dashboard | 252 | 252 | 0 |
+| Landing site | 39 | 39 | 0 |
+| Browser journeys, Chromium | 38 | 38 | 0 |
+| Browser journeys, WebKit | 38 | 38 | 0 |
 | Production image over HTTPS | 2 | 2 | 0 |
 | Backup and restore rehearsal | 1 | 1 | 0 |
 | Layout, 2 browsers (first pass) | 288 | 288 | 0 |
 
-No tests were skipped. All suites also passed from a clean clone. Firefox could
-not be started on the test machine and is untested.
+No tests were skipped. The audited version also passed from a clean clone. Firefox could
+not be started on the test machine; it is set to run on CI.
 
 ## Features
 
@@ -144,8 +148,8 @@ Scores are judgements based on the evidence, out of 100.
 3. Repeat the sandbox order check with authorised test funds.
 4. Move to an always-on instance once people keep resting orders.
 5. Run backups somewhere other than one laptop.
-6. Add password reset.
-7. Reduce the dashboard's first load.
-8. Add a linter.
+6. Add password reset. Done with recovery codes; email needs a provider.
+7. Reduce the dashboard's first load. Done in part.
+8. Add a linter. Done.
 9. Test on a physical phone.
 10. Test in Firefox.

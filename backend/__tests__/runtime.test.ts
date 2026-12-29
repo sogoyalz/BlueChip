@@ -1,4 +1,4 @@
-import { sandboxBase, envInteger } from "../config/runtime";
+import { envCredential, sandboxBase, envInteger } from "../config/runtime";
 const original = { ...process.env };
 afterEach(() => { process.env = { ...original }; });
 test.each([
@@ -24,3 +24,8 @@ test("numeric configuration preserves zero and rejects invalid values", () => {
     expect(() => envInteger("REVIEW_NUMBER", 3000)).toThrow();
   }
 });
+test.each([["  key\n", "key"], ['"key"', "key"], ["' key '", "key"], ["ke'y", "ke'y"], ["", undefined], ['""', undefined]])(
+  "reads a pasted credential %j as %j", (raw, expected) => {
+    process.env.TEST_CREDENTIAL = raw;
+    expect(envCredential("TEST_CREDENTIAL")).toBe(expected);
+  });

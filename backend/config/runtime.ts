@@ -9,6 +9,15 @@ export function envInteger(name: string, fallback: number, min = 0, max = Number
   return value;
 }
 
+/**
+ * A key pasted into a host's settings often carries quotes, spaces or a newline.
+ * The exchange then answers "invalid key", which looks like a dead key.
+ */
+export function envCredential(name: string): string | undefined {
+  const value = (process.env[name] ?? "").trim().replace(/^(["'])(.*)\1$/s, "$2").trim();
+  return value || undefined;
+}
+
 export function sandboxBase(raw = "https://api.sandbox.gemini.com"): string {
   const url = new URL(raw);
   const plainOrigin = raw === url.origin || raw === `${url.origin}/`;
