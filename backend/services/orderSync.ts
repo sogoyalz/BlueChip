@@ -13,7 +13,7 @@ import {
   clearBalancesCache,
 } from "./geminiPrivate";
 import { snapshotNow } from "./snapshots";
-import { applyObservation, RESTING_STATUSES } from "./orderState";
+import { applyObservation, NO_FILL_REASON, RESTING_STATUSES } from "./orderState";
 import { exchangeAmount, exchangePrice } from "../util/money";
 import { log } from "../util/logger";
 import { appendOrderEvent } from "../schemas/OrderEvent";
@@ -153,7 +153,7 @@ async function runPass(pass: ReturnType<typeof beginReconciliation>): Promise<vo
         status,
         filledQty: executed,
         fillPrice: executed > 0 ? nextFillPrice : undefined,
-        reason: uncertain ? "" : undefined,
+        reason: status === "REJECTED" ? NO_FILL_REASON : uncertain ? "" : undefined,
       });
       if (!updated) continue; // a fresher observation won; nothing to do
       pass.changed += 1;

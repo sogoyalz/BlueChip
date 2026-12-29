@@ -16,7 +16,7 @@ A full-stack **crypto trading platform** built with the **MERN stack** (MongoDB,
 
 ## 📸 See it in action
 
-Placing a limit order and watching the matching engine fill it against the live market:
+Placing a limit order and watching the sandbox matching engine fill it:
 
 ![Demo — sandbox limit order journey](docs/screenshots/demo.gif)
 
@@ -36,6 +36,12 @@ Placing a limit order and watching the matching engine fill it against the live 
 - **Portfolio history** — periodic + per-fill snapshots of the shared account's value power a real performance chart
 - **Authentication** — signup & login with bcrypt-hashed passwords and JWT, gating who can place orders
 - **Public-ready hardening** — rate limiting (auth, orders, global), body-size caps, `/healthz`, always-visible sandbox disclaimer
+
+---
+
+### Displayed prices and fill prices differ
+
+Watchlist, charts and order book show Gemini's **live** market. Orders fill on Gemini's **sandbox**, which has its own thin order book. The two can be far apart, so a fill may not match the price on screen. A market order is capped at 1% from the displayed price and is rejected, with a reason, when the sandbox has nothing inside that range. A limit order lets you choose your own price.
 
 ---
 
@@ -132,7 +138,8 @@ Each app uses a `.env` file (never committed — see `.env.example` for the temp
 MONGO_URL=your_mongodb_connection_string
 TOKEN_KEY=your_jwt_secret
 PORT=3002
-NODE_ENV=production
+# Leave blank for local development. Set to production when deployed.
+NODE_ENV=
 # Production only: comma-separated allowed browser origins
 # CORS_ORIGINS=https://your-landing.netlify.app,https://your-dashboard.netlify.app
 #
@@ -202,7 +209,7 @@ history and error reports.
 
 `GET /api/orders` accepts `status=all|open|pending`, an optional `symbol`, and a `cursor`. `X-Next-Cursor` carries the next page; `X-Total-Count` is the total for the selected filter. The body remains an array. `/livez` checks process liveness; `/readyz` returns 503 when the database is disconnected.
 
-Orders now link to a details page with up to 50 recent local events and reconciliation diagnostics. Explicitly allowlisted operators can inspect the unresolved queue and schedule original-order status lookups; see [operator setup](docs/OPERATIONS.md#order-diagnostics-and-operator-access). `npm run validate:live` runs read-only public sandbox/database checks; `npm run rehearse:restore` verifies fixture dump/restore on temporary databases. [Recorded validation](docs/LIVE_VALIDATION_2026-10-29.md) records the original inspection and later live sandbox verification; [predeployment status](docs/PREDEPLOYMENT_STATUS.md) records verified indexes, operator access, and remaining AWS deployment work.
+Orders now link to a details page with up to 50 recent local events and reconciliation diagnostics. Explicitly allowlisted operators can inspect the unresolved queue and schedule original-order status lookups; see [operator setup](docs/OPERATIONS.md#order-diagnostics-and-operator-access). `npm run validate:live` runs read-only public sandbox/database checks; `npm run rehearse:restore` verifies fixture dump/restore on temporary databases. [Recorded validation](docs/LIVE_VALIDATION_2026-10-29.md) records the original inspection and later live sandbox verification; [deployment status](docs/PREDEPLOYMENT_STATUS.md) records what is deployed and what was verified, and the [engineering audit](docs/audit/README.md) lists known limitations.
 
 
 **Place an order** (include `X-Requested-With: XMLHttpRequest` and authentication):
@@ -227,12 +234,11 @@ Backend unit tests mock exchange/network boundaries. Persistence and recovery in
 
 ## ☁️ Deploying (when you're ready)
 
-Deployment configuration is included; a live deployment is not verified by this repository. Read [the operations runbook](docs/OPERATIONS.md) before deploying.
+The live demo runs all three apps as one Docker service on Render Free, defined by [`render.yaml`](render.yaml) and [`deploy/Dockerfile`](deploy/Dockerfile), with MongoDB Atlas Free. One origin means the login cookie needs no cross-site setup. [deploy/README.md](deploy/README.md) covers the steps and [docs/OPERATIONS.md](docs/OPERATIONS.md) covers running it.
 
-1. **MongoDB Atlas** — create a free M0 cluster, get the connection string.
-2. **Backend → Render** (free tier): root directory `backend`, build `npm ci && npm run build`, start `npm run serve`. Env: `MONGO_URL`, `TOKEN_KEY`, `CORS_ORIGINS` (both Netlify URLs).
-3. **Frontends → Netlify** (two sites): `frontend/netlify.toml` and `dashboard/netlify.toml` are already in place. Set the `VITE_*` env vars per site (they're baked at build time; the old `REACT_APP_*` names still work).
-4. **Keep-alive**: point a free uptime pinger (UptimeRobot / cron-job.org) at `GET /healthz` every ~10 min — on Render's free tier the server sleeps when idle, which pauses order syncing and snapshots.
+- Set `MONGO_URL`, `TOKEN_KEY`, `GEMINI_API_KEY` and `GEMINI_API_SECRET` in the host's private settings.
+- Run **one** backend instance. Request nonces, prices and rate limits live in process memory.
+- The free service sleeps after 15 minutes without traffic, which pauses order reconciliation and snapshots. They resume on the next visit. An always-on instance removes the pause.
 
 ---
 
@@ -240,7 +246,7 @@ Deployment configuration is included; a live deployment is not verified by this 
 
 ```
 backend/
-├── config/         # curated Gemini symbol list
+├── config/         # curated symbols, runtime settings
 ├── controllers/    # request handlers (auth)
 ├── middlewares/    # JWT verification, rate limits
 ├── model/          # Mongoose models
@@ -253,8 +259,13 @@ backend/
 │   ├── priceFeed.ts     # shared in-memory price cache
 │   ├── orderEngine.ts   # validation + real order placement/cancel
 │   ├── orderSync.ts     # reconciles local order status against Gemini
+│   ├── orderState.ts    # one-way order state transitions
+│   ├── orderBook.ts     # live depth from the WebSocket feed
+│   ├── account.ts       # shared balances and valuation
 │   └── snapshots.ts     # shared portfolio history
-├── util/           # money rounding
+├── util/           # exact decimals, money, logging
+├── hosting.ts      # serves both sites and the API from one origin
+├── startup.ts      # retries the database without taking the pages down
 └── index.ts        # app entry point
 
 frontend/src/landing_page/

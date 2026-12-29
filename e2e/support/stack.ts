@@ -194,6 +194,10 @@ export async function startStack(): Promise<Stack> {
       // The balance cache would otherwise hide the post-fill invalidation the
       // journey checks for.
       GEMINI_BALANCES_TTL_MS: "0",
+      // Every test signs up its own user from one address, which together is
+      // more than the per-address limit a real visitor would ever reach. The
+      // limiter itself is covered by the backend suite.
+      AUTH_RATE_MAX: "1000",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

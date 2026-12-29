@@ -209,7 +209,7 @@ const Orders = () => {
         {openCount > 0 && ` · ${openCount} open`}
       </h1>
 
-      <label>
+      <label className="order-filter">
         Show orders{" "}
         <select aria-label="Order status filter" value={filter} onChange={event => {
           setFilter(event.target.value); setCursor(""); setPreviousCursors([]);

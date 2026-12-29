@@ -3,7 +3,7 @@
  * login, and it had no tests at all.
  */
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axios from "axios";
 import type { Mock } from "vitest";
 
@@ -25,12 +25,14 @@ vi.mock("./PricesContext", () => ({
 const mockedPost = axios.post as unknown as Mock;
 
 let assigned: string;
+const reload = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
   assigned = "";
   Object.defineProperty(window, "location", {
     configurable: true,
     value: {
+      reload,
       get href() {
         return assigned;
       },
@@ -80,10 +82,42 @@ describe("Home session gate", () => {
     expect(screen.queryByTestId("dashboard")).not.toBeInTheDocument();
   });
 
-  test("redirects when the check fails outright", async () => {
-    mockedPost.mockRejectedValue(new Error("backend down"));
+  test("an unreachable server offers a retry instead of claiming the user is signed out", async () => {
+    mockedPost.mockRejectedValueOnce(new Error("backend down"));
     render(<Home />);
-    await waitFor(() => expect(assigned).toBe(LOGIN_URL));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/haven't been signed out/i);
+    expect(assigned).toBe("");
+    mockedPost.mockResolvedValue({ data: { status: true, user: "trader" } });
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByTestId("dashboard")).toBeInTheDocument();
+  });
+
+  describe("returning to the tab", () => {
+    const comeBack = () => act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    beforeEach(async () => {
+      mockedPost.mockResolvedValueOnce({ data: { status: true, user: "alice" } });
+      render(<Home />);
+      await screen.findByTestId("dashboard");
+    });
+    test("reloads when another tab signed in as someone else", async () => {
+      mockedPost.mockResolvedValue({ data: { status: true, user: "bob" } });
+      await comeBack();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+    test("goes to login when another tab logged out", async () => {
+      mockedPost.mockResolvedValue({ data: { status: false } });
+      await comeBack();
+      expect(assigned).toBe(LOGIN_URL);
+    });
+    test("leaves an open dashboard alone for the same user or a network blip", async () => {
+      mockedPost.mockResolvedValueOnce({ data: { status: true, user: "alice" } });
+      await comeBack();
+      mockedPost.mockRejectedValueOnce(new Error("blip"));
+      await comeBack();
+      expect(reload).not.toHaveBeenCalled();
+      expect(assigned).toBe("");
+      expect(screen.getByTestId("dashboard")).toBeInTheDocument();
+    });
   });
 
   test("does not navigate after unmount", async () => {

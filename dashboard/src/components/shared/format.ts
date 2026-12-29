@@ -41,7 +41,7 @@ export const price = (n: number | null | undefined, decimals?: number): string =
   typeof n === "number" && Number.isFinite(n)
     ? n.toLocaleString("en-US", {
         minimumFractionDigits: 2,
-        maximumFractionDigits: decimals ?? (n >= 1000 ? 2 : 4),
+        maximumFractionDigits: decimals ?? (n >= 1000 ? 2 : n >= 1 ? 4 : 6),
       })
     : NON_FINITE;
 

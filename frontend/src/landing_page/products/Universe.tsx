@@ -35,8 +35,8 @@ function Universe() {
         <span className="eyebrow">Everything under one roof</span>
         <h2 className="section-title mb-3">The BlueChip platform</h2>
         <p className="section-lede mx-auto mb-4">
-          One shared sandbox account and eight major cryptocurrencies at live
-          market prices
+          One shared sandbox account and ten major cryptocurrencies, with live
+          Gemini market data
         </p>
 
         <div className="row gy-4 mb-5">

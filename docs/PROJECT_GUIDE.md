@@ -124,7 +124,7 @@ and pinned the dependency tree behind `--legacy-peer-deps`. Both are gone.
    full snapshot, which resets the book so stale levels can't survive a
    reconnect.
 2. **`services/priceFeed.ts`** is the single shared cache: `symbol → {price,
-   changePct24h, updatedAt, source}`. A REST poller runs underneath every 30s
+   changePct24h, updatedAt, source}`. A REST poller runs underneath every 12s
    as a permanent fallback and is the **only** source of the 24h-change figure,
    which the WebSocket does not carry. The poller will not overwrite a
    WebSocket price newer than 5s.
@@ -264,7 +264,7 @@ reconciler would never revisit the order, making the divergence permanent.
 
 | File | What it does |
 |---|---|
-| `index.ts` | Wiring and boot only (~170 lines). Builds the Express app: helmet, CORS (origins trimmed — a stray space would silently match nothing), 10kb JSON cap, cookies, rate limits, CSRF on unsafe methods. Mounts the routes, defines `GET /api/holdings`, `GET /api/account`, `GET /healthz`. On boot: validates symbols against Gemini, starts the WebSocket, REST poller, order reconciler, snapshot sweeper and SSE broadcaster. Exports `app` without listening when imported, which is how tests drive it. |
+| `index.ts` | Wiring and boot only. Builds the Express app: helmet, CORS (origins trimmed — a stray space would silently match nothing), 10kb JSON cap, cookies, rate limits, CSRF on unsafe methods. Mounts the routes, defines `GET /api/holdings`, `GET /api/account`, `GET /healthz`. On boot: validates symbols against Gemini, starts the WebSocket, REST poller, order reconciler, snapshot sweeper and SSE broadcaster. Exports `app` without listening when imported, which is how tests drive it. |
 | `migrations.ts` | The gated one-shot migration (§7), split out of index.ts. |
 | `lifecycle.ts` | SIGTERM/SIGINT draining, split out of index.ts. |
 | `config/symbols.ts` | The ten curated Gemini pairs, including BCH/ZEC for default sandbox-funded holdings, and helpers. Cross-checked against Gemini's live symbol directory at boot so a delisted pair is dropped rather than polled forever; a network failure leaves the list untouched. |
@@ -346,7 +346,7 @@ its race, cancel, persist-failure handling) · `orderSync.test.ts`
 | `components/TopBar.tsx` | Paper-trading banner, BTC/ETH tickers, Live/Delayed pill. |
 | `components/Menu.tsx` | Nav (Dashboard / Orders / Holdings / Funds), account menu, logout. The account control is a real `<button>` so it is keyboard-reachable — logout is the revocation path. |
 | `components/Dashboard.tsx` | Routes and layout; wraps everything in `GeneralContextProvider` so any page can open the trade modal. |
-| `components/WatchList.tsx` | The sidebar: eight coins with live price and 24h change, search, hover Buy/Sell/Chart actions, and a doughnut comparing 24h movement (not raw prices — BTC would dwarf every slice). |
+| `components/WatchList.tsx` | The sidebar: ten coins with live price and 24h change, search, hover Buy/Sell/Chart actions, and a doughnut comparing 24h movement (not raw prices — BTC would dwarf every slice). |
 | `components/Summary.tsx` | Home: greeting, portfolio value / today's P&L / buying power, and the portfolio chart from real snapshots. Renders "—" rather than "$0.00" for figures it does not have, and draws no chart when there is nothing honest to plot. |
 | `components/Orders.tsx` | Order history. Quantity and price columns key off what actually executed rather than the status label, so a partial fill shows under `PARTIALLY_FILLED`, under a `CANCELLED` order that filled first, and under a resting order that partly crossed. |
 | `components/Holdings.tsx` | Positions and a value bar chart; quiet 10s refresh. Distinguishes "no positions" from "we could not load", both ways. |
@@ -375,9 +375,10 @@ CSRF axios default.
 
 ## 7. Deployment and the migration
 
-`render.yaml` deploys the backend as a Render web service (build `npm install &&
-npm run build`, start `npm run serve`, health check `/healthz`). The two React
-apps build to static sites.
+`render.yaml` deploys all three apps as one Docker web service on Render: the
+landing site at `/`, the dashboard at `/app/` and the API at `/backend/`. The
+health check is `/backend/livez`, so a database outage does not take the pages
+down. See `deploy/README.md`.
 
 **Shutdown.** The process handles `SIGTERM`/`SIGINT`: background timers stop
 first so no new work begins, the HTTP server drains what is already running,
@@ -400,7 +401,7 @@ any log. Two valid answers:
 
 ### The migration
 
-`migrate()` in `index.ts` runs only when `RUN_MIGRATIONS=true`, because the
+`migrate()` in `migrations.ts` runs only when `RUN_MIGRATIONS=true`, because the
 free-tier host restarts constantly and the migration drops collections. It:
 
 1. `$unset`s the removed `balance` / `realizedPnl` fields, **through the raw
@@ -534,8 +535,8 @@ keeps working unchanged.
 
 ## 10. Numbers
 
-- **8** tradable pairs · **12h** JWT lifetime · **30s** staleness guard ·
-  **30s** REST poll · **2s** SSE broadcast · **5s** order reconciliation ·
+- **10** tradable pairs · **12h** JWT lifetime · **30s** staleness guard ·
+  **12s** REST poll · **2s** SSE broadcast · **5s** order reconciliation ·
   **15min** snapshot sweep · **1%** market-order cross
 - Test counts are recorded by the current verification run; use `npm run check`
 - **1** shared Gemini sandbox account · **1** market-data feed regardless of

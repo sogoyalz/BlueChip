@@ -1,4 +1,4 @@
-import { GeminiHttpError, GeminiUnavailableError } from "./geminiPrivate";
+import { GeminiHttpError, GeminiOrderNotFoundError, GeminiUnavailableError } from "./geminiPrivate";
 
 export const RECONCILIATION_MESSAGES: Record<string, string> = {
   exchange_unavailable: "The server has no working exchange connection.",
@@ -10,6 +10,7 @@ export const RECONCILIATION_MESSAGES: Record<string, string> = {
 };
 export function reconciliationCode(error: unknown): string {
   if (typeof GeminiUnavailableError === "function" && error instanceof GeminiUnavailableError) return "exchange_unavailable";
+  if (typeof GeminiOrderNotFoundError === "function" && error instanceof GeminiOrderNotFoundError) return "not_found";
   if (typeof GeminiHttpError === "function" && error instanceof GeminiHttpError) {
     if (error.status === 429) return "rate_limited";
     if (error.status === 404 || error.reason === "OrderNotFound") return "not_found";

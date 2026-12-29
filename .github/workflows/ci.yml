@@ -5,9 +5,18 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
@@ -31,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/.mongodb-binaries
-          key: mongodb-binaries-${{ runner.os }}
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test
@@ -40,6 +49,7 @@ jobs:
 
   dashboard:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: dashboard
@@ -61,6 +71,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -85,6 +96,7 @@ jobs:
     # buildable, so it runs after the three unit jobs rather than beside them.
     needs: [backend, dashboard, frontend]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -99,7 +111,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/.mongodb-binaries
-          key: mongodb-binaries-${{ runner.os }}
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json', 'e2e/package-lock.json') }}
       - name: Install
         run: |
           npm ci --prefix backend
@@ -122,3 +134,30 @@ jobs:
           name: playwright-report
           path: e2e/playwright-report/
           retention-days: 7
+
+  image:
+    # The image Render runs. Started without a database on purpose: the pages
+    # must stay up during an outage, and the API must say it isn't ready.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f deploy/Dockerfile --target fullstack -t bluechip:ci .
+      - name: Start it and check the routes
+        run: |
+          docker run -d --name bluechip -p 3002:3002 \
+            -e PORT=3002 -e CORS_ORIGINS=http://localhost:3002 \
+            -e MONGO_URL=mongodb://127.0.0.1:1/none \
+            -e TOKEN_KEY=ci-only-key-that-is-at-least-32-characters bluechip:ci
+          expect() {
+            for _ in $(seq 30); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3002$1" || true)
+              [ "$code" = "$2" ] && { echo "$1 $code"; return; }
+              sleep 1
+            done
+            echo "$1 returned $code, expected $2"; docker logs bluechip; exit 1
+          }
+          expect / 200
+          expect /app/orders 200
+          expect /backend/livez 200
+          expect /backend/readyz 503

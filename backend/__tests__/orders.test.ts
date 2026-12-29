@@ -249,7 +249,7 @@ describe("POST /api/orders — market fills", () => {
     });
     expect(res.status).toBe(201);
     expect(res.body.order.status).toBe("REJECTED");
-    expect(res.body.order.reason).toMatch(/did not fill/i);
+    expect(res.body.order.reason).toMatch(/no fill/i);
   });
 
   test("a partially-filled MARKET order is recorded PARTIALLY_FILLED", async () => {

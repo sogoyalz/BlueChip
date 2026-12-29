@@ -60,8 +60,10 @@ const Funds = () => {
         <h3>How funds work here</h3>
         <p>
           BlueChip trades for real against Gemini's sandbox exchange — real
-          order matching, real fills, at real live prices, but with test
-          funds on a dedicated sandbox account. No real money is ever
+          order matching and real fills, but with test funds on a dedicated
+          sandbox account. The prices shown come from Gemini's live market;
+          the sandbox has its own order book, so fills can differ from them.
+          No real money is ever
           deposited, withdrawn, or at risk. Every trader shares the same
           account, so the balance and holdings above reflect everyone's
           trades together.

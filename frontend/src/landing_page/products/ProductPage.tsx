@@ -13,7 +13,7 @@ function ProductPage() {
       <LeftSection
         imageURL="/media/images/productTerminal.svg"
         productName="Terminal"
-        productDescription="The live trading dashboard: streaming crypto prices, a watchlist of major coins, market and limit orders, and honest P&L on every position — all in an elegant dark UI that runs wherever your browser does."
+        productDescription="The live trading dashboard: streaming crypto prices, a watchlist of major coins, market and limit orders, and a full history of every order you place — all in an elegant dark UI that runs wherever your browser does."
         tryDemo="/signup"
         learnMore="/support"
       />

@@ -27,6 +27,7 @@
  */
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
+import { connectTestDatabase } from "./support/mongo";
 
 jest.setTimeout(60_000);
 
@@ -36,7 +37,7 @@ beforeAll(async () => {
   mongod = await MongoMemoryServer.create();
   // Mirror the application's own global setting — it changes query semantics.
   mongoose.set("sanitizeFilter", true);
-  await mongoose.connect(mongod.getUri());
+  await connectTestDatabase(mongod.getUri());
 });
 
 afterAll(async () => {

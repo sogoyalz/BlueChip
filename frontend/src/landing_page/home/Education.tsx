@@ -21,15 +21,15 @@ function Education() {
             Reading about limit orders is one thing — watching your own rest
             in the book and fill when the market crosses it is another.
             BlueChip teaches trading the only way that sticks: with live
-            prices, real order types, and honest P&amp;L on every position.
+            prices, real order types, and fills you can inspect one by one.
           </p>
           <Link className="link-arrow mb-3" to="/signup">
             Place your first order
           </Link>
           <p className="section-lede">
             Charts, spreads, fills, weighted-average cost — see exactly how
-            each one works because your own portfolio depends on it (and only
-            your pride is on the line).
+            each one works on a shared practice account (where only your
+            pride is on the line).
           </p>
           <Link className="link-arrow" to="/support">
             How it works

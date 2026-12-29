@@ -13,6 +13,10 @@ import { SymbolInfo, TickerPrice } from "../types";
 const POLL_MS = 5000;
 // If we haven't heard from the backend in this long, flag prices as stale.
 const STALE_AFTER_MS = 15000;
+// Prices older than this when sent are too old to trade on. Same limit as the
+// backend's order check: quiet markets go many seconds without a trade, so
+// anything tighter reports a healthy feed as delayed.
+const MAX_PRICE_AGE_MS = 30_000;
 // How often we re-check that. EventSource retries a dropped stream silently,
 // so without a clock-based check the UI would keep showing frozen prices as
 // live for as long as the backend stays down.
@@ -36,7 +40,7 @@ interface PricesPayload {
  */
 export function isPayloadFresh(
   payload: PricesPayload,
-  maxAgeMs: number = STALE_AFTER_MS
+  maxAgeMs: number = MAX_PRICE_AGE_MS
 ): boolean {
   const entries = Object.values(payload.prices ?? {});
   if (entries.length === 0) return false;

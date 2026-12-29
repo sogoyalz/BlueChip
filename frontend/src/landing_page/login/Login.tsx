@@ -54,8 +54,8 @@ function Login() {
             Welcome back to <span className="accent">BlueChip.</span>
           </h1>
           <p className="auth-blurb">
-            Pick up where you left off — your positions, orders, and portfolio
-            are exactly as you left them, at live Gemini prices.
+            Pick up where you left off. Your order history is waiting; the
+            sandbox balance and holdings are shared with every trader.
           </p>
           <ul className="auth-points">
             <li>
@@ -64,7 +64,7 @@ function Login() {
             </li>
             <li>
               <span className="tick">✓</span>
-              Real order mechanics, honest P&amp;L
+              Real order mechanics on a sandbox exchange
             </li>
             <li>
               <span className="tick">✓</span>

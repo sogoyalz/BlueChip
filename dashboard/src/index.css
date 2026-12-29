@@ -228,6 +228,17 @@ input:focus-visible {
   border-bottom: 1px solid var(--border);
 }
 
+.stale-notice {
+  display: none;
+  padding: 6px 16px;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface-hover);
+  border-bottom: 1px solid var(--border-strong);
+}
+
 .topbar-container {
   width: 100%;
   height: 58px;
@@ -272,8 +283,10 @@ input:focus-visible {
 }
 
 .indices-container {
-  flex-basis: 32%;
-  min-width: 280px;
+  /* As wide as its contents. A fixed share was too narrow for two five-figure
+     prices, and the logo then sat on top of the Live / Delayed indicator. */
+  flex: 0 0 auto;
+  min-width: 32%;
   padding: 0 16px;
   border-right: 1px solid var(--border);
   display: flex;
@@ -792,6 +805,9 @@ input:focus-visible {
 }
 
 .order-table {
+  /* Contains the visually hidden header labels. They are absolutely positioned,
+     so without this they escape the scroll container and widen the whole page. */
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1039,6 +1055,28 @@ input:focus-visible {
   text-align: center;
 }
 
+/* Stay centred in the visible part of a table that scrolls sideways. */
+.empty-cell .empty-state {
+  position: sticky;
+  left: 16px;
+  width: min(100%, calc(100vw - 74px));
+}
+
+.order-filter {
+  display: inline-block;
+  margin-bottom: 14px;
+}
+
+.order-filter select {
+  min-height: 36px;
+  padding: 0 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+
 .empty-state p {
   color: var(--ink-2);
   font-size: 0.9rem;
@@ -1213,6 +1251,13 @@ input:focus-visible {
   gap: 16px;
 }
 
+/* The trade buttons wrap under each other on a phone; keep them apart. */
+.dash-header > div:last-child:not(:first-child) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .dash-title {
   font-size: 1.35rem;
   font-weight: 800;
@@ -1384,6 +1429,11 @@ input:focus-visible {
 /* ============================================================
    Responsive
    ============================================================ */
+@media (max-width: 1280px) {
+  /* One market is enough here; the watchlist beside it has the rest. */
+  .indices-container .index-group:nth-child(2) { display: none; }
+}
+
 @media (max-width: 1024px) {
   .content {
     padding: 20px 20px 40px;
@@ -1393,13 +1443,17 @@ input:focus-visible {
     display: none;
   }
 
+  .stale-notice {
+    display: block;
+  }
+
   .row.cols-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 860px) {
-  .mobile-market-shortcut { display: inline-block; margin-bottom: 20px; color: var(--accent-ink); }
+  .mobile-market-shortcut { display: inline-block; margin-bottom: 20px; min-height: 24px; color: var(--accent-ink); }
   .dashboard-container {
     flex-direction: column;
     min-height: auto;

@@ -3,7 +3,7 @@
  *
  * `?? 0` used to stand in for a missing price, valuing the holding at nothing
  * and folding that into the total — a figure known to be short, presented as
- * definite. Reachable whenever a balance is in an asset outside the eight
+ * definite. Reachable whenever a balance is in an asset outside the ten
  * curated symbols (the shared sandbox account can hold anything), or before
  * the price cache has warmed.
  */
@@ -41,6 +41,12 @@ describe("portfolioCents", () => {
     mockedGetPrice.mockReturnValue({ price: 50000, updatedAt: Date.now() - 3_600_000 });
     expect(await portfolioCents()).toMatchObject({ complete: false, holdingsCents: 0 });
   });
+  test("$5,000 + 0.1 BTC at $60,000 + 1 ETH at $3,000 is $14,000", async () => {
+    mockedBalances.mockResolvedValue([bal("USD", "5000"), bal("BTC", "0.1"), bal("ETH", "1")]);
+    mockedGetPrice.mockImplementation((s: string) => ({ price: s === "BTCUSD" ? 60000 : 3000, updatedAt: Date.now() }));
+    expect(await getAccountTotals()).toMatchObject({ portfolioValue: 14000, complete: true });
+  });
+
   test("prices every holding when the cache has them all", async () => {
     mockedBalances.mockResolvedValue([bal("USD", "1000"), bal("BTC", "2")]);
     mockedGetPrice.mockReturnValue({ price: 500, updatedAt: Date.now() });

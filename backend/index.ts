@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { createHostedApp } from "./hosting";
 
-import express from "express";
+import express, { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
 
 import bodyParser from "body-parser";
@@ -99,6 +99,7 @@ app.use(
 );
 app.use(requireApiReady); // after CORS, so the browser can read the 503
 app.use(bodyParser.json({ limit: "10kb" })); // no endpoint needs big bodies
+app.use((req, _res, next) => { req.body ??= {}; next(); }); // no body reads as an empty one
 app.use(cookieParser());
 app.use(generalLimiter);
 
@@ -137,6 +138,17 @@ app.get("/readyz", (_req, res) => {
     ready: databaseReady,
     marketDataFresh: SYMBOLS.some(s => isFresh(s.symbol)),
     wsConnected: isWsConnected(),
+  });
+});
+
+// Body-parser errors (invalid JSON, too large) and anything a route let through.
+// Express's default handler answers in HTML, with a stack outside production.
+app.use((err: Error & { status?: number }, _req: Request, res: Response, next: NextFunction) => {
+  if (res.headersSent) return next(err);
+  const status = err.status && err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) log.error("http.unhandled_error", { err });
+  res.status(status).json({
+    message: status === 413 ? "Request body is too large" : status < 500 ? "Invalid request" : "Something went wrong. Please try again.",
   });
 });
 
@@ -188,9 +200,9 @@ const start = async (): Promise<void> => {
     // price poller. Only when run directly — tests import app without timers.
     await validateSymbolsAgainstGemini(fetchSymbols);
     // WebSocket streams live trades into the cache; the REST poller runs
-    // underneath at a relaxed cadence as fallback + 24h-change source.
+    // underneath for quiet markets, as fallback, and for the 24h change.
     startGeminiWs();
-    startPolling(30_000);
+    startPolling();
     startOrderSync();
     startSnapshots();
     startSseBroadcast();

@@ -13,9 +13,10 @@ import { isSupported } from "../config/symbols";
 import { getPrice, isFresh, DEFAULT_MAX_AGE_MS } from "./priceFeed";
 import { placeGeminiOrder, cancelGeminiOrder, clearBalancesCache, GeminiUnavailableError, GeminiHttpError } from "./geminiPrivate";
 import { snapshotNow } from "./snapshots";
+import { NO_FILL_REASON } from "./orderState";
 import { MAX_NOTIONAL, MAX_QTY, exchangeAmount, exchangePrice, roundUsd } from "../util/money";
 import { IOrder, OrderSide, OrderType } from "../schemas/OrdersSchema";
-import { alert } from "../util/logger";
+import { alert, log } from "../util/logger";
 import { orderEvent, appendOrderEvent } from "../schemas/OrderEvent";
 
 // A MARKET order is emulated as an immediate-or-cancel limit order priced
@@ -179,7 +180,10 @@ export async function placeOrder(
     const status = unavailable || refused ? "REJECTED" : "UNKNOWN";
     const reason = status === "UNKNOWN"
       ? "Exchange confirmation pending. This order will be reconciled; do not place a replacement."
-      : unavailable ? "Exchange connection unavailable" : "Exchange rejected this order";
+      : unavailable ? "Exchange connection unavailable"
+      : (err as GeminiHttpError).reason === "InsufficientFunds"
+      ? "Not enough available funds on the shared sandbox account"
+      : "Exchange rejected this order";
     await OrdersModel.updateOne({ _id: order._id, status: "PENDING" }, {
       $set: { status, reason },
       $push: { recentEvents: appendOrderEvent(status === "UNKNOWN" ? "CONFIRMATION_PENDING" : "REJECTED", { status, note: reason }) },
@@ -212,7 +216,7 @@ export async function placeOrder(
     status, geminiOrderId: String(result.order_id), filledQty: executed,
     fillPrice: executed > 0 ? exchangePrice(result.avg_execution_price) : undefined,
     filledAt: executed > 0 ? new Date() : undefined,
-    reason: status === "REJECTED" ? "Order did not fill (immediate-or-cancel)" : undefined,
+    reason: status === "REJECTED" ? NO_FILL_REASON : undefined,
   };
   // Availability changes on a hold too, even without a fill.
   clearBalancesCache();
@@ -235,10 +239,21 @@ export async function placeOrder(
 export async function cancelOrder(
   geminiOrderId: string
 ): Promise<{ status: "CANCELLED" | "FILLED"; fillPrice?: number; filledQty?: number }> {
-  const result = await cancelGeminiOrder(geminiOrderId);
+  const unconfirmed = "Cancellation is not confirmed. The order remains tracked for reconciliation.";
+  let result;
+  try {
+    result = await cancelGeminiOrder(geminiOrderId);
+  } catch (err) {
+    // Not configured / credentials refused: the cancel was never considered.
+    if (typeof GeminiUnavailableError === "function" && err instanceof GeminiUnavailableError) throw err;
+    // Anything else may have landed. Say so, and let orderSync find out.
+    clearBalancesCache();
+    log.error("orders.cancel_unconfirmed", { geminiOrderId, err: err as Error });
+    throw new OrderError(502, unconfirmed);
+  }
   clearBalancesCache();
   if (!usableExchangeObservation(result) || (!result.is_cancelled && (result.is_live || Number(result.remaining_amount) !== 0))) {
-    throw new OrderError(502, "Cancellation is not confirmed. The order remains tracked for reconciliation.");
+    throw new OrderError(502, unconfirmed);
   }
   const executed = exchangeAmount(result.executed_amount);
   if (result.is_cancelled) {

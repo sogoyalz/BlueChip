@@ -30,10 +30,23 @@ async function signIn(page: Page) {
 // that catch a page with no <h1>, or headings that skip a level, live only in
 // that tag — filtering it out is how the market page kept an <h2> as its own
 // heading while every other route used <h1>, with the scan reporting clean.
-const scan = (page: Page) =>
-  new AxeBuilder({ page })
+const scan = async (page: Page) => {
+  // Measure the colours people read, not a blend caught halfway through a fade.
+  // A fade can start a moment after the click that caused it, so wait for quiet.
+  await page.evaluate(async () => {
+    const fading = () =>
+      document
+        .getAnimations()
+        .some((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity);
+    for (let quiet = 0, tries = 0; quiet < 6 && tries < 60; tries++) {
+      quiet = fading() ? 0 : quiet + 1;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  });
+  return new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
     .analyze();
+};
 
 /**
  * Readable failure output — axe's raw JSON is unusable in a test report. For
@@ -113,6 +126,17 @@ test.describe("accessibility", () => {
     expect(describeViolations(violations)).toBe("");
   });
 
+  test("the logo never covers the Live / Delayed indicator", async ({ page }) => {
+    await signIn(page);
+    for (const width of [1025, 1100, 1280, 1281, 1366, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 800 });
+      const pill = (await page.locator(".live-pill").boundingBox())!;
+      const logo = (await page.getByRole("img", { name: "BlueChip" }).boundingBox())!;
+      expect(logo.x, `at ${width}px`).toBeGreaterThanOrEqual(pill.x + pill.width);
+      await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toBeInViewport();
+    }
+  });
+
   // Every scan above runs at the desktop viewport. The app's worst defect ever
   // found was mobile-only — the trade actions rendered on hover, which a tap
   // never fires — so the narrow viewport deserves its own pass rather than an
@@ -149,6 +173,19 @@ test.describe("accessibility", () => {
       }
     });
 
+    test("no signed-in page scrolls sideways", async ({ page }) => {
+      await signIn(page);
+      for (const route of ["/", "/orders", "/holdings", "/funds", "/market/BTCUSD"]) {
+        await page.goto(`${URLS.dashboard}${route}`);
+        await expect(page.locator("h1").first()).toBeVisible();
+        await page.waitForTimeout(500);
+        const extra = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(extra, `${route} is wider than the screen`).toBeLessThanOrEqual(1);
+      }
+    });
+
     test("the trade actions are reachable without hovering", async ({ page }) => {
       // The original critical bug, pinned at the viewport it broke on.
       await signIn(page);
@@ -174,16 +211,30 @@ test.describe("accessibility", () => {
   });
 
   test("delayed prices retain readable contrast", async ({ page }) => {
+    const old = () => JSON.stringify({
+      updatedAt: Date.now(),
+      prices: { BTCUSD: { price: 50000, changePct24h: 0, updatedAt: Date.now() - 60_000, source: "rest" } },
+    });
     await page.route("**/api/stream", route => route.fulfill({
       contentType: "text/event-stream",
-      body: `event: prices\ndata: ${JSON.stringify({
-        updatedAt: Date.now(),
-        prices: { BTCUSD: { price: 50000, changePct24h: 0, updatedAt: Date.now() - 60_000, source: "rest" } },
-      })}\n\n`,
+      body: `event: prices\ndata: ${old()}\n\n`,
+    }));
+    // The faked stream ends at once, and the page then polls this instead.
+    await page.route("**/api/prices", route => route.fulfill({
+      contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: old(),
     }));
     await signIn(page);
     await expect(page.getByText("Delayed", { exact: true })).toBeVisible();
     const { violations } = await scan(page);
     expect(describeViolations(violations)).toBe("");
+    // The pill is hidden on small screens, so the warning must show another way.
+    for (const width of [375, 768, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(page.getByText(/prices are delayed/i)).toBeVisible();
+    }
+    const small = await scan(page);
+    expect(describeViolations(small.violations)).toBe("");
   });
 });

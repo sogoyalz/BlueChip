@@ -140,3 +140,9 @@ describe("an unusable price never becomes tradeable", () => {
     expect(isFresh("BTCUSD")).toBe(true);
   });
 });
+
+test("one failed poll cannot make a healthy quiet market too old to trade", () => {
+  const { DEFAULT_POLL_MS, DEFAULT_MAX_AGE_MS } = jest.requireActual("../services/priceFeed");
+  const slowPass = 5_000;
+  expect(DEFAULT_POLL_MS * 2 + slowPass).toBeLessThan(DEFAULT_MAX_AGE_MS);
+});

@@ -9,7 +9,7 @@ function OpenAccount() {
         <h2 className="section-title mb-3">Open a BlueChip account</h2>
         <p className="section-lede mx-auto mb-4">
           Sign up in seconds and start trading crypto for real on Gemini's
-          sandbox exchange, at live Gemini prices.
+          sandbox exchange, next to live Gemini prices.
         </p>
         <Link className="btn btn-primary btn-lg" to="/signup">
           Sign up for free

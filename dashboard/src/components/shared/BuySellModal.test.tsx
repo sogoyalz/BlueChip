@@ -215,7 +215,7 @@ describe("BuySellModal submit outcomes", () => {
     enterQty("0.1");
     clickBuy();
     await waitFor(() =>
-      expect(mockedToastError).toHaveBeenCalledWith("Failed to place order. Please try again.")
+      expect(mockedToastError).toHaveBeenCalledWith(expect.stringMatching(/couldn't confirm.*won't duplicate/i))
     );
     expect(closeTradeWindow).not.toHaveBeenCalled();
   });

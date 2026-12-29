@@ -5,7 +5,7 @@ import { Router } from "express";
 import { SYMBOLS, isSupported } from "../config/symbols";
 import { getAllPrices } from "../services/priceFeed";
 import { getDepth } from "../services/orderBook";
-import { addClient, removeClient } from "../services/sse";
+import { addClient, hasCapacity, removeClient } from "../services/sse";
 import { marketLimiter } from "../middlewares/rateLimit";
 import { log } from "../util/logger";
 import {
@@ -28,6 +28,14 @@ router.get("/api/prices", (_req, res) => {
 // Live price stream (Server-Sent Events). The dashboard prefers this and
 // falls back to polling /api/prices if the stream can't connect.
 router.get("/api/stream", (req, res) => {
+  // Cap concurrent streams per IP so one client can't exhaust server sockets.
+  // Answered before the stream opens: EventSource treats a 429 as final and the
+  // dashboard polls instead, where an accepted-then-ended stream makes it
+  // reconnect every few seconds for as long as the tab is open.
+  if (!hasCapacity(req.ip)) {
+    res.status(429).json({ message: "Too many open price streams" });
+    return;
+  }
   res.set({
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache",
@@ -36,13 +44,8 @@ router.get("/api/stream", (req, res) => {
   });
   res.flushHeaders();
   res.write("retry: 5000\n\n"); // EventSource reconnect hint
-  // Cap concurrent streams per IP so one client can't exhaust server sockets.
-  if (!addClient(res, req.ip)) {
-    res.write("event: error\ndata: too many streams\n\n");
-    res.end();
-    return;
-  }
   req.on("close", () => removeClient(res));
+  addClient(res, req.ip);
 });
 
 // Top of the live order book, maintained from Gemini's l2 WebSocket feed.
@@ -54,7 +57,8 @@ router.get("/api/book/:symbol", marketLimiter, (req, res) => {
     res.status(400).json({ message: "Unknown or unsupported symbol" });
     return;
   }
-  res.json({ symbol, ...getDepth(symbol, 10) });
+  // sentAt lets the browser age the book by this server's clock, not its own.
+  res.json({ symbol, ...getDepth(symbol, 10), sentAt: Date.now() });
 });
 
 // Candle cache: short timeframes change often, long ones barely move —

@@ -32,6 +32,11 @@ const TopBar = () => {
   const { isStale, prices } = usePrices();
   const streaming = Object.values(prices).some((p) => p.source === "ws");
 
+  // Below 1025px the ticker and its pill are hidden for space, so frozen prices
+  // need their own notice there. Not before the first prices arrive: nothing on
+  // screen could be mistaken for live yet.
+  const showNotice = isStale && Object.keys(prices).length > 0;
+
   return (
     // <header> is the banner landmark. Without it the disclaimer, the live
     // ticker and the logo sit outside every landmark, which means landmark
@@ -41,6 +46,9 @@ const TopBar = () => {
       <div className="paper-banner" role="note">
         Paper trading with simulated funds — not real money. Market data via Gemini.
       </div>
+      {showNotice && (
+        <p className="stale-notice" role="status">Prices are delayed. Waiting for live data.</p>
+      )}
       <div className="topbar-container">
         <div className="indices-container">
           <TickerBlock symbol="BTCUSD" label="BTC / USD" />
