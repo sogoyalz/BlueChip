@@ -15,7 +15,7 @@ real signed HTTP client. Book: asks 100×1, 101×2, 102×3; bids 99×3, 98×5, 9
 | Market buy, nothing within 1% | Cancelled | REJECTED | Reason and advice | Fixed and verified |
 | Limit buy 5 @ 101 | 3 filled, 2 resting | PARTIALLY_FILLED | Filled part and resting part | Simulator verified |
 | Reply lost after acceptance | Filled | UNKNOWN, then FILLED | Confirmation pending | Simulator verified |
-| Request lost before acceptance | No order | UNKNOWN | Confirmation pending | Never resent; stays UNKNOWN |
+| Request lost before acceptance | No order | UNKNOWN | Confirmation pending | Never resent; an operator can close it |
 | Exchange 503, HTML, null or partial reply | Not placed | UNKNOWN | Confirmation pending | Simulator verified |
 | Outage during reconciliation | Fills continue | Unchanged, then caught up | Last known state | Simulator verified |
 | 20 simultaneous identical submissions | One order | One record | Same order each time | Simulator verified |
@@ -68,8 +68,9 @@ The local test server does not compress files, so real transfers are smaller.
 
 BTC and DOGE at all seven timeframes, 14 series and 16,852 bars: no bar with an
 impossible high or low, no duplicates, no gaps, always in time order. The newest
-bar is the last completed one. The BTC book was sorted on both sides and not
-crossed. DOGE's book was not checked.
+bar is the last completed one. All ten order books were sorted on both sides and
+not crossed, and at most 1.4s old. The BTC book was empty for a few seconds after
+the server woke up.
 
 ## Container failures
 
@@ -91,3 +92,14 @@ Run against the image with the fixes and updated dependencies.
 WebKit after the fixes. Accessibility scans found no violations in either.
 Firefox could not be started on the test machine and is untested. No physical
 phone was used.
+
+## Second pass
+
+- The new tests were run against the earlier code first. The first 9 in the
+  backend, 16 in the dashboard and 2 in the landing site failed there and pass now.
+- A connection that is accepted but never answered: no error after 20s before,
+  closed after 10s now.
+- Production image in a browser: old page code answered 404, the page offered a
+  reload, the reload worked, and the security policy blocked nothing the app uses.
+- A server started with a refused key raised an alert and reported `rejected`
+  within 9 seconds. The same fault on the live site took 15 minutes to log a warning.

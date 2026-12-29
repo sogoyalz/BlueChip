@@ -496,7 +496,7 @@ Optional:
 | `RUN_MIGRATIONS` | unset | `true` runs the one-shot destructive migration |
 | `AUTH_RATE_MAX` | 20 | Auth attempts / 15 min / IP |
 | `ORDER_RATE_MAX` | 30 | Orders / min / user |
-| `MARKET_RATE_MAX` | 60 | Public market-data requests / min / IP |
+| `MARKET_RATE_MAX` | 60 | Chart and sandbox price requests / min / IP |
 | `GENERAL_RATE_MAX` | 300 | Requests / min / IP |
 | `MAX_SSE_PER_IP` | 5 | Concurrent price streams per IP |
 | `GEMINI_BALANCES_TTL_MS` | 3000 | Balance cache lifetime |

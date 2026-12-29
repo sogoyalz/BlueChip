@@ -31,6 +31,7 @@ import { isWsConnected } from "./services/geminiWs";
 import { SYMBOLS } from "./config/symbols";
 import { isFresh } from "./services/priceFeed";
 import { fetchSymbols } from "./services/gemini";
+import { exchangeAccountStatus, getGeminiBalances } from "./services/geminiPrivate";
 import { log } from "./util/logger";
 import { validateSymbolsAgainstGemini } from "./config/symbols";
 import { OrdersModel } from "./model/OrdersModel";
@@ -138,6 +139,8 @@ app.get("/readyz", (_req, res) => {
     ready: databaseReady,
     marketDataFresh: SYMBOLS.some(s => isFresh(s.symbol)),
     wsConnected: isWsConnected(),
+    // Reported, but not a reason to be unready: prices and history still work.
+    exchangeAccount: exchangeAccountStatus(),
   });
 });
 
@@ -205,6 +208,11 @@ const start = async (): Promise<void> => {
     startPolling();
     startOrderSync();
     startSnapshots();
+    // Ask now whether the exchange accepts our key, rather than leaving the first
+    // visitor, or a snapshot in 15 minutes, to find out.
+    if (exchangeAccountStatus() === "unchecked") {
+      getGeminiBalances().catch((err) => log.warn("boot.exchange_check_failed", { err: err as Error }));
+    }
     startSseBroadcast();
     setApiReady(true);
     console.log("api ready");

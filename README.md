@@ -81,7 +81,7 @@ After configuring `backend/.env`:
 ```bash
 nvm use
 npm run setup             # npm ci in all four app directories
-npm run setup:browsers    # install Chromium for browser tests
+npm run setup:browsers    # install Chromium and WebKit for browser tests
 npm run dev               # start the three applications
 npm run build             # typecheck/build all three apps
 npm test                  # unit and database integration suites

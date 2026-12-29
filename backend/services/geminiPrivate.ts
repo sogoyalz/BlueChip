@@ -5,6 +5,7 @@
 // account with fake funds, not production. It places real orders that
 // really fill against a real matching engine, just not with real money.
 
+import { alert } from "../util/logger";
 import { createHmac } from "crypto";
 import { envInteger, sandboxBase } from "../config/runtime";
 
@@ -67,6 +68,11 @@ export class GeminiUnavailableError extends Error {
     this.name = "GeminiUnavailableError";
   }
 }
+
+/** Whether the exchange accepts this server's key, as of its last answer. */
+export type ExchangeAccountStatus = "not_configured" | "unchecked" | "ok" | "rejected";
+let accountStatus: ExchangeAccountStatus = API_KEY && API_SECRET ? "unchecked" : "not_configured";
+export const exchangeAccountStatus = (): ExchangeAccountStatus => accountStatus;
 
 /** Gemini's own reason codes that mean the key, signature or nonce is wrong. */
 const CREDENTIAL_REASONS =
@@ -132,6 +138,13 @@ async function signedPost<T>(
       /* no JSON body — fall through to the generic error */
     }
     if (res.status === 401 || res.status === 403 || CREDENTIAL_REASONS.test(reason)) {
+      // Without a working key nobody can trade or see a balance, and only a new
+      // key fixes that. Said once, not on every request that then fails. A nonce
+      // refusal is about timing, not the key.
+      if (!/nonce/i.test(reason)) {
+        if (accountStatus !== "rejected") alert("exchange.credentials_rejected", { status: res.status, reason });
+        accountStatus = "rejected";
+      }
       throw new GeminiUnavailableError(
         "rejected",
         `Gemini rejected our credentials on ${path} (${res.status}${reason ? ` ${reason}` : ""})`,
@@ -140,6 +153,7 @@ async function signedPost<T>(
     }
     throw new GeminiHttpError(res.status, path, /^[A-Za-z0-9_]{1,64}$/.test(reason) ? reason : undefined);
   }
+  accountStatus = "ok";
   return (await res.json()) as T;
 }
 

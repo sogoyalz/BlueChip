@@ -6,7 +6,7 @@ import { isOperator, requireOperator } from "../middlewares/OperatorMiddleware";
 import { OrdersModel } from "../model/OrdersModel";
 import { IOrder } from "../schemas/OrdersSchema";
 import { appendOrderEvent } from "../schemas/OrderEvent";
-import { getGeminiOrderByClientId } from "../services/geminiPrivate";
+import { exchangeAccountStatus, getGeminiOrderByClientId } from "../services/geminiPrivate";
 import { getReconciliationStatus, reconciliationCode, RECONCILIATION_MESSAGES } from "../services/reconciliationDiagnostics";
 import { log } from "../util/logger";
 
@@ -86,7 +86,7 @@ router.get("/api/operations/orders", verifyToken, requireOperator, async (req, r
     const rows = orders.slice(0, 50), last = rows[rows.length - 1];
     res.json({ orders: rows.map(order => diagnostics(order, true)), total,
       nextCursor: orders.length > 50 && last ? Buffer.from(JSON.stringify({ ts: last.createdAt.toISOString(), id: String(last._id) })).toString("base64url") : "",
-      sync: getReconciliationStatus(), exchangeConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_SECRET),
+      sync: getReconciliationStatus(), exchangeAccount: exchangeAccountStatus(),
     });
   } catch (err) {
     log.error("operations.queue_failed", { err: err as Error });

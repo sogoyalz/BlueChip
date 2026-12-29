@@ -49,11 +49,11 @@ test("a failed detail request has a working retry", async () => {
 });
 
 test("operator queue shows lookup health and navigates cursor pages", async () => {
-  get.mockResolvedValue({ data: { orders: [order], total: 51, nextCursor: "next", exchangeConfigured: false,
+  get.mockResolvedValue({ data: { orders: [order], total: 51, nextCursor: "next", exchangeAccount: "rejected",
     sync: { active: false, lastCompletedAt: null, lastFailureCode: "exchange_unavailable", lastPass: { checked: 0, changed: 0, failed: 0, manualReview: 0 } } } });
   render(<MemoryRouter><Operations /></MemoryRouter>);
   expect(await screen.findByRole("table", { name: "Unresolved orders" })).toBeInTheDocument();
-  await screen.findByText("BTCUSD"); expect(screen.getByText(/Exchange credentials: Missing/)).toBeInTheDocument();
+  await screen.findByText("BTCUSD"); expect(screen.getByText(/Exchange credentials: Rejected by the exchange/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Next page" }));
   await waitFor(() => expect(get).toHaveBeenLastCalledWith(expect.stringContaining("/api/operations/orders"), expect.objectContaining({ params: { cursor: "next" } })));
 });

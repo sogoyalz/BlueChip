@@ -2,7 +2,7 @@
 
 | Report | Contents |
 |---|---|
-| [Findings](FINDINGS.md) | 20 fixed problems, and what is still open |
+| [Findings](FINDINGS.md) | Fixed problems from both passes, and what is still open |
 | [Evidence](EVIDENCE.md) | Order, money, performance and failure results |
 | [Deployment and cost](DEPLOYMENT_AND_COST.md) | Live checks, Render and AWS options |
 
@@ -10,32 +10,34 @@
 Not suitable for real money. The main weakness is that prices on screen come from
 Gemini's live market while orders fill on its sandbox.
 
+**Live site, December 29, 2026: trading does not work.** The exchange refuses the
+server's API key, so balances and orders fail there. Prices, charts, sign-up and
+order history work. See finding 21.
+
 **Not verified:** no order was sent to the real Gemini sandbox during this audit.
 Order results come from a local exchange simulator through the real signed client.
 Firefox, physical
 phones and long browser sessions were not tested.
 
-**After the audit:** the fixes were deployed on December 29, 2026. The order ticket
-was then changed to show sandbox prices and warn when a market order can't fill.
-The test counts and scores below are from the audit itself.
+**Second pass:** the whole project was reviewed again on December 29, 2026, after
+the first fixes went live. It found 19 more problems. 18 are fixed locally and not
+yet deployed; the live key is the other.
 
 ## Tests
 
-| Component | Executed | Passed | Failed | Blocked |
-|---|---|---|---|---|
-| Backend | 456 | 456 | 0 | 0 |
-| Dashboard | 220 | 220 | 0 | 0 |
-| Landing site | 35 | 35 | 0 | 0 |
-| Browser journeys, Chromium | 32 | 32 | 0 | 0 |
-| Browser journeys, WebKit | 32 | 31 | 1 | 0 |
-| Browser journeys, Firefox | 0 | 0 | 0 | 32 |
-| Container over HTTPS | 1 | 1 | 0 | 0 |
-| Layout, 2 browsers | 288 | 288 | 0 | 0 |
+| Component | Executed | Passed | Failed |
+|---|---|---|---|
+| Backend | 493 | 493 | 0 |
+| Dashboard | 248 | 248 | 0 |
+| Landing site | 37 | 37 | 0 |
+| Browser journeys, Chromium | 35 | 35 | 0 |
+| Browser journeys, WebKit | 35 | 35 | 0 |
+| Production image over HTTPS | 2 | 2 | 0 |
+| Backup and restore rehearsal | 1 | 1 | 0 |
+| Layout, 2 browsers (first pass) | 288 | 288 | 0 |
 
-No tests were skipped. The WebKit failure is explained in the findings. A clean
-clone of the code fixes installed in 27 seconds and passed every suite; the
-dependency updates came afterwards and were tested in the working copy.
-Backend coverage before the fixes was 87% of statements and 83% of branches.
+No tests were skipped. All suites also passed from a clean clone. Firefox could
+not be started on the test machine and is untested.
 
 ## Features
 
@@ -43,17 +45,18 @@ Backend coverage before the fixes was 87% of statements and 83% of branches.
 |---|---|
 | Sign up, log in, log out, session revocation | PASS |
 | Session ended elsewhere, or server unreachable | FIXED AND VERIFIED |
-| Market and limit orders, cancel | SIMULATOR VERIFIED |
+| Market and limit orders, cancel | SIMULATOR VERIFIED. FAIL on the live site: key refused |
 | Duplicate prevention | SIMULATOR VERIFIED |
-| Recovery of unconfirmed orders | SIMULATOR VERIFIED. Orders the exchange never received stay unresolved |
-| Order history, filters, paging, ownership | PASS |
-| Balances, holds and valuation | PASS |
+| Recovery of unconfirmed orders | SIMULATOR VERIFIED. An operator can close orders the exchange never received |
+| Order history, filters, paging, ownership | FIXED AND VERIFIED |
+| Balances, holds and valuation | SIMULATOR VERIFIED. FAIL on the live site: key refused |
 | Live prices and delay warnings | FIXED AND VERIFIED |
-| Candles | PASS |
-| Order book | PARTIALLY VERIFIED: live BTC only |
+| Candles | FIXED AND VERIFIED |
+| Tabs left open during a deploy | FIXED AND VERIFIED |
+| Order book | PASS: all ten live books sorted and not crossed |
 | Staying up during a database outage | PASS |
 | Phone and tablet layouts | FIXED AND VERIFIED, emulated sizes only |
-| Current behaviour against the real sandbox | EXTERNAL VERIFICATION REQUIRED |
+| Current behaviour against the real sandbox | BLOCKED until the key is replaced |
 
 ## Scorecard
 
@@ -70,49 +73,50 @@ Scores are judgements based on the evidence, out of 100.
 | Landing site | 84 | 2.9s to main content on slow phones |
 | Dashboard | 84 | 4.1s on slow phones |
 | Authentication | 80 | No password reset or email verification |
-| Gemini integration | 82 | Not rechecked against the real sandbox |
+| Gemini integration | 70 | The live key is refused |
 | Order execution | 80 | Market orders often cannot fill |
-| Idempotency | 93 | First retry replays a definite refusal |
-| Reconciliation | 80 | Pauses while asleep; no manual resolution |
+| Idempotency | 95 | Not rechecked against the real sandbox |
+| Reconciliation | 86 | Pauses while asleep |
 | Financial accuracy | 94 | Valuation uses live prices for sandbox holdings |
-| Market data streaming | 88 | A quiet book reads as delayed |
-| Order book | 84 | Only BTC checked live |
-| Candles | 90 | Duplicate refetches when the cache expires |
+| Market data streaming | 91 | Single process |
+| Order book | 90 | Live market, not the sandbox |
+| Candles | 92 | Not compared with a second source |
 | Portfolio | 82 | Shared between users; gaps while asleep |
-| User experience | 80 | Price difference needs showing in the ticket |
+| User experience | 84 | Screen and fill prices differ |
 | Mobile | 85 | No physical device tested |
 | Accessibility | 90 | Automated scans only |
 | Performance | 82 | Large first load on slow networks |
-| Reliability | 76 | Free host sleeps; no alert delivery |
-| Privacy and defensive controls | 84 | No content security policy |
-| Automated testing | 93 | Chromium only in CI |
-| CI/CD | 86 | New image job has not run on GitHub yet |
-| Render deployment | 78 | 17s cold start |
+| Reliability | 68 | A refused key went unnoticed for days; no alert delivery |
+| Privacy and defensive controls | 88 | Inline styles are still allowed |
+| Automated testing | 94 | Firefox untested |
+| CI/CD | 88 | WebKit job has not run on GitHub yet |
+| Render deployment | 60 | Trading is down; 17s cold start |
 | AWS readiness | 60 | Container is ready; nothing is provisioned |
 | Documentation | 88 | The project guide was only partly rechecked |
 | Maintainability | 86 | No linter |
-| Sandbox production readiness | 78 | Sleep, alerts and unresolved orders |
-| Internship portfolio value | 92 | Fix the price difference before showing it |
+| Sandbox production readiness | 60 | Needs a working key and alerts |
+| Internship portfolio value | 92 | Fix the live key before showing it |
 
 ## Direct answers
 
-1. **Works end to end?** Yes, against the simulator. The real sandbox was last
-   checked in October.
+1. **Works end to end?** Yes, against the simulator. On the live site, no: the
+   exchange key is refused.
 2. **Cloneable from scratch?** Yes.
 3. **Docker reliable?** Yes, in every failure tried.
 4. **MongoDB preserves everything?** Orders are saved before they are sent, and a
    test restore matched. The production backup was not tested.
 5. **Authentication reliable?** Yes, without password recovery.
 6. **Website works?** Yes.
-7. **Dashboard works?** Yes.
+7. **Dashboard works?** Yes, but on the live site balances and orders fail.
 8. **Live data reliable?** Yes. The false delay warnings are fixed here.
 9. **Candles accurate?** They are consistent and match the feed's rules. They
    were not compared with a second source.
-10. **Order book accurate?** Sorted and not crossed for BTC. It shows the live
+10. **Order book accurate?** Sorted and not crossed for all ten markets. It shows the live
     market, not the sandbox where orders fill.
 11. **Trading calculations accurate?** Yes, no differences in 40,000 random cases.
 12. **Duplicates prevented?** Yes. 20 simultaneous copies made one order.
-13. **Unknown orders recovered?** Yes, if the exchange received them.
+13. **Unknown orders recovered?** Yes. If the exchange never received one, an
+    operator can close it.
 14. **Reconciled after restarts?** Yes, once the server is awake.
 15. **Available balances correct?** Yes, holds are subtracted.
 16. **Portfolio valuations accurate?** The arithmetic is. Prices are live market
@@ -120,26 +124,28 @@ Scores are judgements based on the evidence, out of 100.
 17. **Shared account explained honestly?** Yes, after copy corrections.
 18. **Handles exchange outages?** Yes, in simulation.
 19. **Mobile works?** Yes at emulated sizes.
-20. **Render reliable?** Yes when awake.
+20. **Render reliable?** The host is, when awake. The app's exchange key is not
+    working.
 21. **AWS justified?** No.
-22. **Ready for public sandbox users?** As a demo.
+22. **Ready for public sandbox users?** Not until the key is replaced. Then as a
+    demo.
 23. **What would a fintech engineer criticise?** Two price sources, one shared
     account, no ledger, no alerting, and one process holding critical state.
-24. **What would a senior engineer improve?** Manual order resolution, alerting
-    and a content security policy, before any new feature.
+24. **What would a senior engineer improve?** Alert delivery, an always-on
+    instance and a ledger, before any new feature.
 25. **Strong internship project?** Yes. Safe retries and recovery from lost
     replies are the parts to talk about.
 26. **Ten most important improvements?** Below.
 
 ## Next ten improvements
 
-1. Show the sandbox bid and ask in the order ticket. Done after the audit.
-2. Let an operator close orders the exchange never received.
-3. Send alerts somewhere a person will see them.
-4. Move to an always-on instance once people keep resting orders.
-5. Add a content security policy.
+1. Replace the live exchange key.
+2. Send alerts somewhere a person will see them.
+3. Deploy the second-pass fixes.
+4. Repeat the sandbox order check with authorised test funds.
+5. Move to an always-on instance once people keep resting orders.
 6. Run backups somewhere other than one laptop.
-7. Repeat the sandbox order check with authorised test funds.
-8. Add password reset.
-9. Reduce the dashboard's first load.
-10. Run WebKit in CI and add a linter.
+7. Add password reset.
+8. Reduce the dashboard's first load.
+9. Add a linter.
+10. Test on a physical phone and in Firefox.

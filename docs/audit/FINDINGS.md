@@ -32,18 +32,43 @@ Each code fix in 1 to 16 has a regression test, except the copy changes and
 small layout spacing. Tests for 3 to 9, 11, 12, 14 and 15 were also run against
 the original code and failed there.
 
+## Second pass
+
+A second full review on December 29, 2026 found these. All are fixed locally
+except 21, which needs a new key.
+
+| ID | Sev | Problem | Fix |
+|---|---|---|---|
+| 21 | P0 | On the live site the exchange refuses the server's API key (`InvalidApiKey`), so nobody can see a balance or place an order. Every account check in the logs, from December 25 on, failed. The first audit missed it: it surfaced only as a warning 15 minutes after each start | **Open: needs a valid sandbox key.** The server now checks the key at start, raises an alert, and reports it in `/readyz` and on the operations page |
+| 22 | P1 | A tab open during a deploy went blank on the market page. The server answered requests for the old build's code with a page and a 200 | Missing files are 404; a failed page shows a reload button and leaves the rest working |
+| 23 | P1 | Placement and reconciliation decided an order's status with different rules. A market order still live on the exchange was closed as REJECTED, and a reply with nothing filled and nothing left counted as FILLED | One shared rule; the impossible reply is treated as unconfirmed |
+| 24 | P2 | A price connection that was accepted but never answered hung forever, leaving the order book empty | 10 second limit, then the normal retry |
+| 25 | P2 | Orders that failed to load read as "You haven't placed any orders yet", as did an empty filter | Separate messages; old rows are cleared |
+| 26 | P2 | An order the exchange never received stayed UNKNOWN forever | An operator can close it with a reason, 10 minutes on, after the exchange confirms again that it has no such order |
+| 27 | P2 | After a definite refusal, the first retry replayed the old refusal | The ticket starts a new order; anything uncertain still reuses the key |
+| 28 | P2 | On desktop, error messages covered the navigation, for as long as the pointer rested on them | Shown below the top bar |
+| 29 | P2 | No content security policy | Added to the hosted pages |
+| 30 | P2 | One failed request for the market list left the watchlist empty until a reload | Retries every 5 seconds |
+| 31 | P2 | The landing page called prices live while the server was repeating old ones | Judged by the age of the prices |
+| 32 | P2 | Watching one market used up most of the limit shared with charts | The order book, served from memory, has only the general limit |
+| 33 | P3 | A quiet but correct order book was called delayed | Any later message on the feed confirms it |
+| 34 | P3 | Each visitor refetched an expired chart, and old charts looked current | One shared request; old charts say so |
+| 35 | P3 | An unknown 24-hour change showed as +0.00% | Shows a dash |
+| 36 | P3 | Very small quantities printed as `1e-8` | Printed in full |
+| 37 | P3 | A username of spaces was accepted; `range=constructor` gave a 500 | Both 400 |
+| 38 | P3 | Desktop pages were 26px too tall, and scrolling hid the paper-trading notice | Height corrected |
+| 39 | Test | WebKit failed one browser test, CI ran Chromium only, and the browser suite's database driver had critical advisories | Test waits for the page; WebKit added to CI; driver updated |
+
+Each code fix in 22 to 38 has a regression test, except the retry interval in 24,
+which was measured against a server that never answers.
+
 ## Known, not fixed
 
 | Sev | Issue | Suggested next step |
 |---|---|---|
+| P0 | The live site's exchange key is refused (21) | Create a sandbox key with trading and balance access, set it on the host, and restart |
 | P2 | Displayed prices are Gemini's live market but orders fill on its sandbox. The order ticket now shows the sandbox prices and warns when a market order can't fill, but the gap itself remains | None: it comes from the sandbox |
-| P2 | An order the exchange never received stays UNKNOWN forever | Let an operator close it, with a recorded reason |
 | P2 | Resting orders are not reconciled while the free host sleeps | Always-on instance |
 | P2 | Alerts reach only the server log | Set `MONITORING_WEBHOOK_URL` |
-| P2 | No content security policy | Add one in report-only mode first |
 | P3 | No password reset or email verification | Needs an email provider |
-| P3 | A quiet but correct order book is called delayed after 30s without a change | Track the feed's heartbeat instead |
-| P3 | Expired candles are refetched once per request rather than once in total | Share the in-flight request |
-| P3 | After a definite exchange refusal, the first retry replays the refusal | Issue a new key after a definite answer |
-| P3 | Test tooling has moderate advisories, and the browser suite's bundled database driver has critical ones; both only talk to local test servers | Upgrade `mongodb-memory-server` in `e2e/` to a new major version |
-| P3 | One browser test fails on WebKit, which reports requests cancelled by navigation as page errors. CI runs Chromium only | Ignore cancelled requests, then add WebKit to CI |
+| P3 | Development-only packages in the backend, dashboard and landing site have moderate advisories. None ship to users | Update when their parents do |
