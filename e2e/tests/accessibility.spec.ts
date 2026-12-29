@@ -75,7 +75,7 @@ test.describe("accessibility", () => {
   // Every public route, not one of them. This used to scan /login alone and
   // report "the landing page" clean — six of the other seven routes had no
   // <main> at all, and /pricing used brand red as text at 3.73:1.
-  for (const route of ["/", "/about", "/product", "/pricing", "/support", "/login", "/signup", "/nope"]) {
+  for (const route of ["/", "/about", "/product", "/pricing", "/support", "/login", "/signup", "/reset-password", "/nope"]) {
     test(`the landing route ${route} has no violations`, async ({ page }) => {
       await page.goto(route);
       const { violations } = await scan(page);

@@ -299,12 +299,13 @@ reconciler would never revisit the order, making the divergence permanent.
 
 | File | What it does |
 |---|---|
-| `routes/AuthRoute.ts` | `POST /signup`, `/login`, `/logout`, and `POST /` (session check). |
+| `routes/AuthRoute.ts` | `POST /signup`, `/login`, `/logout`, `/reset-password`, `/account/password`, `/account/recovery-code`, and `POST /` (session check). |
 | `routes/MarketRoute.ts` | Public: `/api/symbols`, `/api/prices`, `/api/stream`, `/api/book/:symbol`, `/api/candles/:symbol` (TTL-cached, serves stale data rather than an error if Gemini fails). |
-| `routes/OrderRoute.ts` | `POST /api/orders`, `GET /api/orders`, `POST /api/orders/:id/cancel`. Auth + per-user rate limit. |
+| `routes/OrderRoute.ts` | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/export.csv`, `POST /api/orders/:id/cancel`. Auth + per-user rate limit. |
 | `routes/AccountRoute.ts` | `GET /api/holdings`, `GET /api/account`. Auth. |
 | `routes/PortfolioRoute.ts` | `GET /api/portfolio/history` — snapshots downsampled to ≤200 points, cents converted to dollars at the edge. |
 | `controllers/AuthController.ts` | Signup, login, logout. Cookie options, the timing-equalised comparison, and the revocation bump. |
+| `controllers/RecoveryController.ts` | Recovery codes, password reset and password change. Only the hash of a code is stored, and a code works once. |
 | `middlewares/AuthMiddleware.ts` | `extractToken`, `verifyToken` (route guard), `userVerification` (session check). |
 | `middlewares/csrf.ts` | The custom-header requirement. |
 | `middlewares/rateLimit.ts` | auth (20/15min per IP), orders (30/min per user), market (60/min per IP), global (300/min per IP). All env-overridable. |

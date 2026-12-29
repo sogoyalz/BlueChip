@@ -80,13 +80,14 @@ After configuring `backend/.env`:
 
 ```bash
 nvm use
-npm run setup             # npm ci in all four app directories
+npm run setup             # npm ci at the root and in all four app directories
 npm run setup:browsers    # install Chromium and WebKit for browser tests
 npm run dev               # start the three applications
 npm run build             # typecheck/build all three apps
 npm test                  # unit and database integration suites
 npm run test:e2e          # compile backend and run browser journeys
-npm run check             # builds, all tests, and browser journeys
+npm run lint              # check all TypeScript for likely bugs
+npm run check             # lint, builds, all tests, and browser journeys
 ```
 
 Each app retains its own lockfile. The root runner adds no runtime dependencies. See [operations](docs/OPERATIONS.md) for environment settings, startup indexes, unresolved orders, and rollout precautions.
@@ -188,6 +189,9 @@ Base URL: `http://localhost:3002`
 |--------|----------|------|-------------|
 | `POST` | `/signup` | — | Register a login; shared sandbox funds are unchanged |
 | `POST` | `/login` | — | Log in and receive a JWT |
+| `POST` | `/reset-password` | — | Set a new password with a one-time recovery code |
+| `POST` | `/account/recovery-code` | ✅ | Create that code (needs the current password) |
+| `POST` | `/account/password` | ✅ | Change the password; ends every other session |
 | `POST` | `/` | — | Verify the current auth token |
 | `GET` | `/healthz` | — | Health: WebSocket + price freshness |
 | `GET` | `/api/symbols` | — | Supported Gemini pairs |
@@ -200,6 +204,7 @@ Base URL: `http://localhost:3002`
 | `GET` | `/api/account` | ✅ | Shared cash balance + portfolio value |
 | `POST` | `/api/orders` | ✅ | Place a MARKET or LIMIT order (real Gemini sandbox order) |
 | `GET` | `/api/orders` | ✅ | Your orders (`?status=open` for resting) |
+| `GET` | `/api/orders/export.csv` | ✅ | Your orders as a spreadsheet file, newest 10,000 |
 | `POST` | `/api/orders/:id/cancel` | ✅ | Cancel a resting order (cancels on Gemini first) |
 | `GET` | `/api/portfolio/history?range=1W` | ✅ | Shared portfolio value snapshots |
 

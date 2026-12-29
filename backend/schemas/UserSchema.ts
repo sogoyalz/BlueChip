@@ -16,6 +16,10 @@ export interface IUser {
   // everywhere / password reset). A token whose tv claim is behind the stored
   // value is rejected even before it expires. Defaults to 0 for existing docs.
   tokenVersion: number;
+  // SHA-256 of the one-time recovery code. The code is 120 random bits, so a
+  // slow hash would add nothing. Never loaded unless a query asks for it.
+  recoveryCodeHash?: string;
+  recoveryCodeCreatedAt?: Date;
 }
 
 export const UserSchema = new Schema<IUser>({
@@ -26,6 +30,8 @@ export const UserSchema = new Schema<IUser>({
   password: { type: String, required: true },
   createdAt: { type: Date, default: Date.now },
   tokenVersion: { type: Number, default: 0 },
+  recoveryCodeHash: { type: String, select: false },
+  recoveryCodeCreatedAt: { type: Date },
 });
 
 // Runs automatically RIGHT BEFORE a user is saved.

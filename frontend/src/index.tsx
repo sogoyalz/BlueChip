@@ -13,6 +13,7 @@ import NotFound from './landing_page/NotFound';
 import Navbar from './landing_page/Navbar';
 import Footer from './landing_page/Footer';
 import Login from "./landing_page/login/Login";
+import ResetPassword from "./landing_page/login/ResetPassword";
 
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
@@ -32,6 +33,7 @@ root.render(
     <Route path ='/pricing' element={<PricingPage/>} />
     <Route path ='/support' element={<SupportPage/>} />
     <Route path='/login' element={<Login/>} />
+    <Route path='/reset-password' element={<ResetPassword/>} />
     <Route path ='*' element={<NotFound/>} />
   </Routes>
   </main>

@@ -88,7 +88,7 @@ export function useModalA11y(
         container.contains(active);
       if (focusWasLost) restoreTo?.focus?.();
     };
-    // Deliberately empty: this runs once per open. Everything that can change
-    // between renders is read through a ref above.
-  }, []);
+    // Both are refs, which never change, so this runs once per open. Everything
+    // that can change between renders is read through a ref above.
+  }, [containerRef, initialFocus]);
 }

@@ -1,7 +1,6 @@
 import { startStack, Stack } from "./stack";
 
 declare global {
-  // eslint-disable-next-line no-var
   var __bluechipStack: Stack | undefined;
 }
 

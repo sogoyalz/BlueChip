@@ -20,7 +20,7 @@ interface BuySellModalProps {
  */
 const BuySellModal = ({ uid, initialMode = "BUY" }: BuySellModalProps) => {
   const {
-    mode, setMode,
+    setMode,
     orderType, setOrderType, switchToLimit,
     qty, setQty,
     limitPrice, setLimitPrice,

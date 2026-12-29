@@ -66,9 +66,9 @@ local server that never answers.
 
 | Sev | Issue | Suggested next step |
 |---|---|---|
-| P0 | The live site's exchange key is refused (21) | Create a sandbox key with trading and balance access, set it on the host, and restart |
+| P0 | The live site's exchange key is refused (21) | Save a working sandbox key in the host's settings and let it redeploy. The host's event history shows only one settings change, on October 29, so newer keys may never have reached it |
 | P2 | Displayed prices are Gemini's live market but orders fill on its sandbox. The order ticket now shows the sandbox prices and warns when a market order can't fill, but the gap itself remains | None: it comes from the sandbox |
 | P2 | Resting orders are not reconciled while the free host sleeps | Always-on instance |
 | P2 | Alerts reach only the server log | Set `MONITORING_WEBHOOK_URL` |
-| P3 | No password reset or email verification | Needs an email provider |
+| P3 | Passwords can be reset with a saved recovery code, but not by email, and email addresses are not verified | Needs an email provider |
 | P3 | Development-only packages in the backend, dashboard and landing site have moderate advisories. None ship to users | Update when their parents do |

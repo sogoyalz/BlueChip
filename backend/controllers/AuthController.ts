@@ -48,12 +48,12 @@ function resolveSameSite(): SameSite {
   return configured as SameSite;
 }
 
-const TOKEN_COOKIE: CookieOptions = {
+export const TOKEN_COOKIE: CookieOptions = {
   httpOnly: true,
   secure: isProd,
   sameSite: resolveSameSite(),
 };
-const TOKEN_MAX_AGE_MS = 12 * 60 * 60 * 1000; // match the JWT's 12-hour lifetime
+export const TOKEN_MAX_AGE_MS = 12 * 60 * 60 * 1000; // match the JWT's 12-hour lifetime
 
 // A real hash to compare against when the email doesn't exist. Without it,
 // "no such user" returns as fast as the DB lookup while a wrong password costs
@@ -64,11 +64,21 @@ const TOKEN_MAX_AGE_MS = 12 * 60 * 60 * 1000; // match the JWT's 12-hour lifetim
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync("bluechip-nonexistent-account", BCRYPT_COST);
 
 // Lowercased/trimmed so the lookup matches the schema-normalized stored email.
-const normalizeEmail = (email: string): string => email.trim().toLowerCase();
+export const normalizeEmail = (email: string): string => email.trim().toLowerCase();
 // Deliberately permissive: reject only obviously non-address input; the
 // authoritative check is that the address can actually receive mail, which
 // is out of scope for this app.
 const looksLikeEmail = (email: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+/** Why a new password can't be used, or null when it can. */
+export function newPasswordProblem(password: string): string | null {
+  if (password.length > 128) return "Field too long";
+  if (password.length < 8) return "Password must be at least 8 characters";
+  // bcrypt hashes bytes, not JS characters. Keep legacy login compatible,
+  // but never create another password with an unauthenticated suffix.
+  if (Buffer.byteLength(password, "utf8") > 72) return "Password must be at most 72 UTF-8 bytes";
+  return null;
+}
 
 // REGISTER
 export const Signup = async (req: Request, res: Response): Promise<void> => {
@@ -96,17 +106,9 @@ export const Signup = async (req: Request, res: Response): Promise<void> => {
     }
     // Minimum only enforced at signup — existing accounts predating the rule
     // must still be able to log in.
-    if (password.length < 8) {
-      res.status(400).json({
-        success: false,
-        message: "Password must be at least 8 characters",
-      });
-      return;
-    }
-    // bcrypt hashes bytes, not JS characters. Keep legacy login compatible,
-    // but never create another password with an unauthenticated suffix.
-    if (Buffer.byteLength(password, "utf8") > 72) {
-      res.status(400).json({ success: false, message: "Password must be at most 72 UTF-8 bytes" });
+    const problem = newPasswordProblem(password);
+    if (problem) {
+      res.status(400).json({ success: false, message: problem });
       return;
     }
 

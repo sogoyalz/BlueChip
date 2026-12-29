@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useContext } from "react";
+import React, { Suspense, lazy, useMemo, useState, useContext } from "react";
 import { useNavigate } from "react-router-dom";
 
 import GeneralContext from "./GeneralContext";
@@ -13,8 +13,12 @@ import {
 } from "@mui/icons-material";
 
 import { SymbolInfo, TickerPrice } from "../types";
-import { DoughnutChart } from "./DoughnoutChart";
+import PageBoundary from "./PageBoundary";
 import { pct, price } from "./shared/format";
+
+// The charting library is about a third of the dashboard's code and prices don't
+// need it, so the list appears first and the chart follows.
+const DoughnutChart = lazy(() => import("./DoughnoutChart").then((m) => ({ default: m.DoughnutChart })));
 
 // Brand ramp: accent reds first, then warm/neutral steps that stay legible on
 // the dark surface; entries beyond the eight slots fold to a muted gray.
@@ -104,7 +108,11 @@ const WatchList = () => {
       </ul>
 
       <div className="watchlist-chart">
-        <DoughnutChart data={data} />
+        <PageBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <DoughnutChart data={data} />
+          </Suspense>
+        </PageBoundary>
       </div>
     </div>
   );

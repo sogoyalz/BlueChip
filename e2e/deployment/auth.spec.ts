@@ -35,10 +35,10 @@ test("production cookie auth works across landing, dashboard subpaths, and proxi
   expect(brokenAssets).toEqual([]);
 });
 
-test("a tab left open during a deploy recovers, and the page policy blocks nothing the app uses", async ({ page }) => {
+test("a tab left open during a deploy recovers, and the page policy blocks nothing the app uses", async ({ page }, testInfo) => {
   const blocked: string[] = [];
   page.on("console", message => { if (/Content.Security.Policy/i.test(message.text())) blocked.push(message.text()); });
-  for (const path of ["/", "/about", "/product", "/pricing", "/support", "/login", "/signup"]) {
+  for (const path of ["/", "/about", "/product", "/pricing", "/support", "/login", "/reset-password", "/signup"]) {
     await page.goto(path);
     await page.waitForLoadState("load");
   }
@@ -53,6 +53,23 @@ test("a tab left open during a deploy recovers, and the page policy blocks nothi
     await page.getByRole("link", { name, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   }
+
+  await page.locator("button.profile").click();
+  await page.getByRole("link", { name: "Account", exact: true }).click();
+  await page.getByLabel("Password", { exact: true }).fill("deployment-test-password");
+  await page.getByRole("button", { name: "Create recovery code" }).click();
+  await expect(page.locator(".recovery-code")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("account.png"), fullPage: true });
+
+  // No exchange here, so pretend there is an order. The file itself is real.
+  await page.route(/\/backend\/api\/orders\?/, route =>
+    route.fulfill({ headers: { "x-total-count": "1" }, json: [] }));
+  await page.getByRole("link", { name: "Orders", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  expect((await download).suggestedFilename()).toBe("bluechip-orders.csv");
+  await page.screenshot({ path: testInfo.outputPath("orders.png"), fullPage: true });
+  await page.unrouteAll();
 
   // The new build no longer has this tab's code for the market page. Send its
   // request to a file that isn't there, so the server gives its real answer.

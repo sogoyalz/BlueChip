@@ -7,7 +7,7 @@
 
 import { alert } from "../util/logger";
 import { createHmac } from "crypto";
-import { envInteger, sandboxBase } from "../config/runtime";
+import { envCredential, envInteger, sandboxBase } from "../config/runtime";
 
 const PRIVATE_BASE = sandboxBase(process.env.GEMINI_PRIVATE_API_URL);
 
@@ -16,8 +16,15 @@ const PRIVATE_BASE = sandboxBase(process.env.GEMINI_PRIVATE_API_URL);
 // exchange, and nothing else will reconcile it.
 const REQUEST_TIMEOUT_MS = envInteger("GEMINI_TIMEOUT_MS", 8_000, 1, 60_000);
 
-const API_KEY = process.env.GEMINI_API_KEY;
-const API_SECRET = process.env.GEMINI_API_SECRET;
+const API_KEY = envCredential("GEMINI_API_KEY");
+const API_SECRET = envCredential("GEMINI_API_SECRET");
+
+/**
+ * What a refused key looks like, never the key itself. Gemini's keys start with
+ * "account-" or "master-", so "other" usually means the wrong value was pasted,
+ * such as the secret in the key's place.
+ */
+const keyKind = (): string => /^(account|master)-/.exec(API_KEY ?? "")?.[1] ?? "other";
 
 export type GeminiOrderSide = "buy" | "sell";
 export type GeminiOrderOption =
@@ -142,7 +149,7 @@ async function signedPost<T>(
       // key fixes that. Said once, not on every request that then fails. A nonce
       // refusal is about timing, not the key.
       if (!/nonce/i.test(reason)) {
-        if (accountStatus !== "rejected") alert("exchange.credentials_rejected", { status: res.status, reason });
+        if (accountStatus !== "rejected") alert("exchange.credentials_rejected", { status: res.status, reason, keyKind: keyKind() });
         accountStatus = "rejected";
       }
       throw new GeminiUnavailableError(
@@ -297,8 +304,7 @@ export async function getGeminiBalances(): Promise<GeminiBalance[]> {
   }
   if (balancesInFlight) return balancesInFlight; // fold into the in-flight fetch
   const gen = balancesGeneration;
-  let inFlight: Promise<GeminiBalance[]>;
-  inFlight = geminiPrivatePost<GeminiBalance[]>("/v1/balances", {}, { retries: 1 })
+  const inFlight: Promise<GeminiBalance[]> = geminiPrivatePost<GeminiBalance[]>("/v1/balances", {}, { retries: 1 })
     .then((data) => {
       // Stale by the time it landed (a fill cleared the cache meanwhile) —
       // hand the data to this caller but don't cache it.

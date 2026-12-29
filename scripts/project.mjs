@@ -32,7 +32,7 @@ if (command === "dev") {
     child.on("exit", code => { if (!stopping) { process.exitCode = code || 1; stop(); } });
   });
 } else if (command === "setup") {
-  for (const app of [...apps, "e2e"]) run(app, ["ci"]);
+  for (const app of [".", ...apps, "e2e"]) run(app, ["ci"]);
 } else if (command === "browsers") {
   run("e2e", ["exec", "--", "playwright", "install", "chromium", "webkit"]);
 } else if (command === "deployment") {
@@ -46,6 +46,7 @@ if (command === "dev") {
   run("backend", ["run", "build"]);
   run("e2e", ["test"]);
 } else if (["build", "test", "check"].includes(command)) {
+  if (command === "check") run(".", ["run", "lint"]);
   if (command !== "test") for (const app of apps) run(app, ["run", "build"]);
   if (command !== "build") for (const app of apps) run(app, app === "backend" ? ["test", "--", "--runInBand"] : ["test"]);
   if (command === "check") run("e2e", ["test"]);

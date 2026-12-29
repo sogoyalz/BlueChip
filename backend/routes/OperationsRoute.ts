@@ -50,7 +50,8 @@ function diagnostics(order: IOrder & { _id: Types.ObjectId }, operator: boolean)
 }
 
 router.get("/api/session", verifyToken, (req, res) => {
-  res.json({ id: req.user!._id, username: req.user!.username, isOperator: isOperator(req.user!._id) });
+  res.json({ id: req.user!._id, username: req.user!.username, isOperator: isOperator(req.user!._id),
+    hasRecoveryCode: Boolean(req.user!.recoveryCodeCreatedAt) });
 });
 
 router.get("/api/orders/:id/diagnostics", verifyToken, async (req, res) => {

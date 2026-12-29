@@ -2,7 +2,6 @@ import React, { Suspense, lazy } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 
 import Funds from "./Funds";
-import Holdings from "./Holdings";
 import Orders from "./Orders";
 import PageBoundary from "./PageBoundary";
 import Summary from "./Summary";
@@ -10,12 +9,12 @@ import WatchList from "./WatchList";
 import Skeleton from "./shared/Skeleton";
 import { GeneralContextProvider } from "./GeneralContext";
 
-// The market page is the only thing that needs the candlestick chart, which
-// brings chartjs-chart-financial and the date-fns time adapter with it. Loading
-// that on first paint costs every visitor for a route most never open, so it is
-// split into its own chunk and fetched when the route is actually visited.
+// Pages most visits never open, or that bring a charting library with them, are
+// split into their own chunks and fetched when the route is actually visited.
 const Operations = lazy(() => import("./Operations"));
 const OrderDiagnostics = lazy(() => import("./OrderDiagnostics"));
+const Holdings = lazy(() => import("./Holdings"));
+const AccountSettings = lazy(() => import("./AccountSettings"));
 const MarketDetail = lazy(() => import("./MarketDetail"));
 
 const Dashboard = () => {
@@ -45,6 +44,7 @@ const Dashboard = () => {
               <Route path="/operations" element={<Operations />} />
               <Route path="/holdings" element={<Holdings />} />
               <Route path="/funds" element={<Funds />} />
+              <Route path="/account" element={<AccountSettings />} />
               <Route path="/market/:symbol" element={<MarketDetail />} />
             </Routes>
           </Suspense>

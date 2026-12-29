@@ -127,6 +127,9 @@ const Menu = () => {
         </button>
         {isProfileDropdownOpen && (
           <div className="profile-dropdown">
+            <Link className="profile-link" to="/account" onClick={() => setIsProfileDropdownOpen(false)}>
+              Account
+            </Link>
             <button type="button" className="logout-btn" onClick={handleLogout}>
               Logout
             </button>

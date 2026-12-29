@@ -118,6 +118,9 @@ function Login() {
           </button>
 
           <span className="auth-switch">
+            <Link to="/reset-password">Forgot password?</Link>
+          </span>
+          <span className="auth-switch">
             Don't have an account? <Link to="/signup">Sign up</Link>
           </span>
           </form>

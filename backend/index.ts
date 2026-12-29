@@ -94,7 +94,7 @@ app.use(
     // Cross-origin JS can only read the handful of "simple" response headers
     // unless they are named here. Without this the dashboard sees the header
     // as undefined and silently falls back to counting the page it received.
-    exposedHeaders: ["X-Total-Count", "X-Next-Cursor"],
+    exposedHeaders: ["X-Total-Count", "X-Next-Cursor", "X-Export-Truncated"],
     credentials: true, // <-- REQUIRED so cookies are allowed
   })
 );
@@ -114,7 +114,7 @@ app.use((req, res, next) => {
   return requireCsrfHeader(req, res, next);
 });
 
-app.use(["/signup", "/login"], authLimiter); // brute-force protection
+app.use(["/signup", "/login", "/reset-password", "/account/password", "/account/recovery-code"], authLimiter); // brute-force protection
 app.use("/", authRoute); // mounts /signup, /login, /
 app.use("/", marketRoute); // mounts /api/symbols, /api/prices (public)
 app.use("/", operationsRoute);
