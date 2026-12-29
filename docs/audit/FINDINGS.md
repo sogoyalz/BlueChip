@@ -59,8 +59,8 @@ except 21, which needs a new key.
 | 38 | P3 | Desktop pages were 26px too tall, and scrolling hid the paper-trading notice | Height corrected |
 | 39 | Test | WebKit failed one browser test, CI ran Chromium only, and the browser suite's database driver had critical advisories | Test waits for the page; WebKit added to CI; driver updated |
 
-Each code fix in 22 to 38 has a regression test, except the retry interval in 24,
-which was measured against a server that never answers.
+Each code fix in 22 to 38 has a regression test. 24 was also measured against a
+local server that never answers.
 
 ## Known, not fixed
 
