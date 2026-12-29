@@ -89,6 +89,18 @@ test.describe("accessibility", () => {
     expect(describeViolations(violations)).toBe("");
   });
 
+  test("My watchlist has no violations, empty or with a coin", async ({ page }) => {
+    await signIn(page);
+    await page.getByRole("radio", { name: "My watchlist" }).check();
+    await expect(page.getByText(/no coins saved yet/i)).toBeVisible();
+    expect(describeViolations((await scan(page)).violations)).toBe("");
+    await page.getByRole("radio", { name: "All coins" }).check();
+    await page.getByRole("button", { name: "Save BTC to my watchlist" }).click();
+    await page.getByRole("radio", { name: "My watchlist" }).check();
+    await page.mouse.move(0, 0);
+    expect(describeViolations((await scan(page)).violations)).toBe("");
+  });
+
   for (const route of ["orders", "holdings", "funds"]) {
     test(`the ${route} page has no violations`, async ({ page }) => {
       await signIn(page);

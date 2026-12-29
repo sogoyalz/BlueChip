@@ -644,6 +644,108 @@ input:focus-visible {
   min-width: 0;
 }
 
+.watchlist-views {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 16px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.watchlist-views label {
+  position: relative;
+  cursor: pointer;
+}
+
+/* Laid over its label so it keeps the native keyboard behaviour. */
+.watchlist-views input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.watchlist-views span {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.watchlist-views input:checked + span {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.watchlist-views input:focus-visible + span {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.watchlist-empty {
+  padding: 24px 16px;
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
+
+/* Above the hover actions, which cover the whole row. */
+.star {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin: 0 -6px 0 -8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.star svg {
+  font-size: 1.15rem;
+}
+
+.star:hover:not(:disabled, [aria-pressed="true"]) {
+  color: var(--ink);
+}
+
+.star[aria-pressed="true"] {
+  color: var(--accent-ink);
+}
+
+.star:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* The bigger target grows into the row's own padding, not its layout. */
+@media (pointer: coarse) {
+  .watchlist-views span {
+    min-height: 44px;
+  }
+
+  .star {
+    width: 44px;
+    height: 44px;
+    margin: -8px -14px -8px -16px;
+  }
+}
+
 .symbol-badge {
   width: 30px;
   height: 30px;

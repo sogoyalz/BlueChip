@@ -24,18 +24,18 @@ the first fixes went live. It found 19 more problems. 18 are fixed; the live
 key is the other.
 
 **After the audit:** password recovery by one-time code, password change, CSV
-export of orders, a linter, and a 27% smaller first load of the dashboard's code
+export of orders, saved watchlists, a linter, and a 27% smaller first load of the dashboard's code
 (222 to 163 kB compressed). Scores below predate these.
 
 ## Tests
 
 | Component | Executed | Passed | Failed |
 |---|---|---|---|
-| Backend | 514 | 514 | 0 |
-| Dashboard | 252 | 252 | 0 |
+| Backend | 521 | 521 | 0 |
+| Dashboard | 260 | 260 | 0 |
 | Landing site | 39 | 39 | 0 |
-| Browser journeys, Chromium | 38 | 38 | 0 |
-| Browser journeys, WebKit | 38 | 38 | 0 |
+| Browser journeys, Chromium | 41 | 41 | 0 |
+| Browser journeys, WebKit | 41 | 41 | 0 |
 | Production image over HTTPS | 2 | 2 | 0 |
 | Backup and restore rehearsal | 1 | 1 | 0 |
 | Layout, 2 browsers (first pass) | 288 | 288 | 0 |

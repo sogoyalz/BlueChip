@@ -20,6 +20,9 @@ export interface IUser {
   // slow hash would add nothing. Never loaded unless a query asks for it.
   recoveryCodeHash?: string;
   recoveryCodeCreatedAt?: Date;
+  // Pairs this user starred, e.g. ["BTCUSD"]. Theirs alone, unlike the shared
+  // exchange account. Accounts created before the field read as empty.
+  watchlist: string[];
 }
 
 export const UserSchema = new Schema<IUser>({
@@ -32,6 +35,7 @@ export const UserSchema = new Schema<IUser>({
   tokenVersion: { type: Number, default: 0 },
   recoveryCodeHash: { type: String, select: false },
   recoveryCodeCreatedAt: { type: Date },
+  watchlist: { type: [String], default: [] },
 });
 
 // Runs automatically RIGHT BEFORE a user is saved.

@@ -303,6 +303,7 @@ reconciler would never revisit the order, making the divergence permanent.
 | `routes/MarketRoute.ts` | Public: `/api/symbols`, `/api/prices`, `/api/stream`, `/api/book/:symbol`, `/api/candles/:symbol` (TTL-cached, serves stale data rather than an error if Gemini fails). |
 | `routes/OrderRoute.ts` | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/export.csv`, `POST /api/orders/:id/cancel`. Auth + per-user rate limit. |
 | `routes/AccountRoute.ts` | `GET /api/holdings`, `GET /api/account`. Auth. |
+| `routes/WatchlistRoute.ts` | `GET /api/watchlist`, `PUT` and `DELETE /api/watchlist/:symbol`. Auth. One atomic change at a time, so two tabs can't overwrite each other. |
 | `routes/PortfolioRoute.ts` | `GET /api/portfolio/history` — snapshots downsampled to ≤200 points, cents converted to dollars at the edge. |
 | `controllers/AuthController.ts` | Signup, login, logout. Cookie options, the timing-equalised comparison, and the revocation bump. |
 | `controllers/RecoveryController.ts` | Recovery codes, password reset and password change. Only the hash of a code is stored, and a code works once. |
@@ -347,7 +348,7 @@ its race, cancel, persist-failure handling) · `orderSync.test.ts`
 | `components/TopBar.tsx` | Paper-trading banner, BTC/ETH tickers, Live/Delayed pill. |
 | `components/Menu.tsx` | Nav (Dashboard / Orders / Holdings / Funds), account menu, logout. The account control is a real `<button>` so it is keyboard-reachable — logout is the revocation path. |
 | `components/Dashboard.tsx` | Routes and layout; wraps everything in `GeneralContextProvider` so any page can open the trade modal. |
-| `components/WatchList.tsx` | The sidebar: ten coins with live price and 24h change, search, hover Buy/Sell/Chart actions, and a doughnut comparing 24h movement (not raw prices — BTC would dwarf every slice). |
+| `components/WatchList.tsx` | The sidebar: ten coins with live price and 24h change, a star that saves a coin to the user's own watchlist (`shared/useWatchlist.ts`), a switch between all coins and saved ones, search, hover Buy/Sell/Chart actions, and a doughnut comparing 24h movement (not raw prices — BTC would dwarf every slice). |
 | `components/Summary.tsx` | Home: greeting, portfolio value / today's P&L / buying power, and the portfolio chart from real snapshots. Renders "—" rather than "$0.00" for figures it does not have, and draws no chart when there is nothing honest to plot. |
 | `components/Orders.tsx` | Order history. Quantity and price columns key off what actually executed rather than the status label, so a partial fill shows under `PARTIALLY_FILLED`, under a `CANCELLED` order that filled first, and under a resting order that partly crossed. |
 | `components/Holdings.tsx` | Positions and a value bar chart; quiet 10s refresh. Distinguishes "no positions" from "we could not load", both ways. |

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useMemo, useState, useContext } from "react";
+import React, { Suspense, lazy, useCallback, useMemo, useRef, useState, useContext } from "react";
 import { useNavigate } from "react-router-dom";
 
 import GeneralContext from "./GeneralContext";
@@ -10,11 +10,25 @@ import {
   BarChartOutlined,
   KeyboardArrowDown,
   KeyboardArrowUp,
+  Star,
+  StarBorder,
 } from "@mui/icons-material";
 
 import { SymbolInfo, TickerPrice } from "../types";
 import PageBoundary from "./PageBoundary";
 import { pct, price } from "./shared/format";
+import { useWatchlist } from "./shared/useWatchlist";
+
+type View = "all" | "saved";
+const VIEW_KEY = "bluechip.watchlist-view";
+
+// Storage can be blocked by the browser; the choice then lasts until a reload.
+const readView = (): View => {
+  try { return localStorage.getItem(VIEW_KEY) === "saved" ? "saved" : "all"; } catch { return "all"; }
+};
+const rememberView = (view: View) => {
+  try { localStorage.setItem(VIEW_KEY, view); } catch { /* not essential */ }
+};
 
 // The charting library is about a third of the dashboard's code and prices don't
 // need it, so the list appears first and the chart follows.
@@ -38,9 +52,25 @@ const sliceColor = (i: number) => (i < CATEGORICAL.length ? CATEGORICAL[i] : "#4
 const WatchList = () => {
   const { prices, symbols } = usePrices();
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<View>(readView);
+  const { saved, setInWatchlist } = useWatchlist();
+  const savedTab = useRef<HTMLInputElement>(null);
 
+  const chooseView = (next: View) => {
+    setView(next);
+    rememberView(next);
+  };
+
+  const toggle = useCallback((symbol: string, wanted: boolean) => {
+    // The pressed star leaves the page with its row, which would drop a
+    // keyboard user back at the top of it.
+    if (view === "saved" && !wanted) savedTab.current?.focus({ preventScroll: true });
+    void setInWatchlist(symbol, wanted);
+  }, [view, setInWatchlist]);
+
+  const listed = view === "saved" ? symbols.filter((s) => saved?.has(s.symbol)) : symbols;
   const q = query.trim().toUpperCase();
-  const visible = symbols.filter(
+  const visible = listed.filter(
     (s) =>
       !q ||
       s.symbol.includes(q) ||
@@ -97,23 +127,53 @@ const WatchList = () => {
           onChange={(e) => setQuery(e.target.value)}
         />
         <span className="counts">
-          {visible.length} / {symbols.length}
+          {visible.length} / {listed.length}
         </span>
       </div>
 
+      <fieldset className="watchlist-views">
+        <legend className="sr-only">Coins to show</legend>
+        <label>
+          <input type="radio" name="watchlist-view" checked={view === "all"} onChange={() => chooseView("all")} />
+          <span>All coins</span>
+        </label>
+        <label>
+          <input ref={savedTab} type="radio" name="watchlist-view" checked={view === "saved"} onChange={() => chooseView("saved")} />
+          <span>My watchlist</span>
+        </label>
+      </fieldset>
+
       <ul className="list">
         {visible.map((s) => (
-          <WatchListItem info={s} tick={prices[s.symbol]} key={s.symbol} />
+          <WatchListItem
+            info={s}
+            tick={prices[s.symbol]}
+            saved={saved ? saved.has(s.symbol) : null}
+            onToggle={toggle}
+            key={s.symbol}
+          />
         ))}
       </ul>
 
-      <div className="watchlist-chart">
-        <PageBoundary fallback={null}>
-          <Suspense fallback={null}>
-            <DoughnutChart data={data} />
-          </Suspense>
-        </PageBoundary>
-      </div>
+      {view === "saved" && visible.length === 0 && (
+        <p className="watchlist-empty">
+          {!saved || symbols.length === 0
+            ? "Loading your watchlist…"
+            : listed.length === 0
+              ? "No coins saved yet. Press the star next to a coin under All coins to add it."
+              : "No coin in your watchlist matches that search."}
+        </p>
+      )}
+
+      {visible.length > 0 && (
+        <div className="watchlist-chart">
+          <PageBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <DoughnutChart data={data} />
+            </Suspense>
+          </PageBoundary>
+        </div>
+      )}
     </div>
   );
 };
@@ -123,9 +183,14 @@ export default WatchList;
 const WatchListItem = React.memo(({
   info,
   tick,
+  saved,
+  onToggle,
 }: {
   info: SymbolInfo;
   tick?: TickerPrice;
+  /** null while the saved list is still loading. */
+  saved: boolean | null;
+  onToggle: (symbol: string, wanted: boolean) => void;
 }) => {
   // Three states, not two. With no tick we do not know the direction, and
   // `(undefined ?? 0) < 0` is false — which rendered a green up arrow beside
@@ -138,6 +203,17 @@ const WatchListItem = React.memo(({
     <li>
       <div className="item">
         <div className="item-symbol">
+          {/* The name stays the same and aria-pressed carries the state. */}
+          <button
+            type="button"
+            className="star"
+            aria-label={`Save ${info.base} to my watchlist`}
+            aria-pressed={saved === true}
+            disabled={saved === null}
+            onClick={() => onToggle(info.symbol, !saved)}
+          >
+            {saved ? <Star /> : <StarBorder />}
+          </button>
           <div className="symbol-badge">{info.base.slice(0, 3)}</div>
           <p className="symbol-name">{info.base}</p>
         </div>
@@ -163,6 +239,8 @@ const WatchListItem = React.memo(({
   );
 }, (previous, next) =>
   previous.info === next.info &&
+  previous.saved === next.saved &&
+  previous.onToggle === next.onToggle &&
   previous.tick?.price === next.tick?.price &&
   previous.tick?.changePct24h === next.tick?.changePct24h &&
   Boolean(previous.tick) === Boolean(next.tick)
