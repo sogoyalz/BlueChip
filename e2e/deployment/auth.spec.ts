@@ -34,3 +34,42 @@ test("production cookie auth works across landing, dashboard subpaths, and proxi
   await expect(page).toHaveURL("https://localhost:4343/login");
   expect(brokenAssets).toEqual([]);
 });
+
+test("a tab left open during a deploy recovers, and the page policy blocks nothing the app uses", async ({ page }) => {
+  const blocked: string[] = [];
+  page.on("console", message => { if (/Content.Security.Policy/i.test(message.text())) blocked.push(message.text()); });
+  for (const path of ["/", "/about", "/product", "/pricing", "/support", "/login", "/signup"]) {
+    await page.goto(path);
+    await page.waitForLoadState("load");
+  }
+  const suffix = Date.now().toString(36);
+  await page.locator('input[name="email"]').fill(`stale-${suffix}@example.com`);
+  await page.locator('input[name="username"]').fill(`stale${suffix}`);
+  await page.locator('input[name="password"]').fill("deployment-test-password");
+  await page.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL("https://localhost:4343/app/");
+  await expect(page.getByRole("button", { name: "BTC chart" })).toBeAttached();
+  for (const name of ["Orders", "Holdings", "Funds", "Dashboard"]) {
+    await page.getByRole("link", { name, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
+
+  // The new build no longer has this tab's code for the market page. Send its
+  // request to a file that isn't there, so the server gives its real answer.
+  let served = 0;
+  await page.route(/\/app\/assets\/MarketDetail-.*\.js$/, async route => {
+    const response = await route.fetch({ url: "https://localhost:4343/app/assets/MarketDetail-previous.js" });
+    served = response.status();
+    await route.fulfill({ response });
+  });
+  await page.getByRole("button", { name: "BTC chart" }).click({ force: true });
+  await expect(page.getByRole("heading", { name: "This page couldn't load" })).toBeVisible();
+  expect(served).toBe(404);
+  await expect(page.getByRole("button", { name: "BTC chart" })).toBeAttached();
+
+  await page.unrouteAll();
+  await page.getByRole("button", { name: "Reload" }).click();
+  await expect(page.getByRole("heading", { name: "Bitcoin (BTC/USD)" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /BTC price chart/ })).toBeVisible();
+  expect(blocked).toEqual([]);
+});

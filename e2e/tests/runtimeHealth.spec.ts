@@ -59,6 +59,11 @@ test("every signed-in route loads without errors or failed requests", async ({ p
   await page.click('button[type="submit"]');
   await page.waitForURL(`${URLS.dashboard}/**`, { timeout: 30_000 });
 
+  // Let the page signup opened finish first. Leaving it mid-load cancels its
+  // requests, which WebKit reports to the page as network errors.
+  await expect(page.getByRole("heading", { name: /^Hi, rt/ })).toBeVisible();
+  await page.waitForTimeout(1200);
+
   for (const path of ["/", "/orders", "/holdings", "/funds", "/market/BTCUSD"]) {
     await page.goto(`${URLS.dashboard}${path}`);
     // Long enough for the polls and the SSE stream to have run at least once.

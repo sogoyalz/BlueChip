@@ -56,25 +56,21 @@ function nextNonce(): number {
 }
 
 /**
- * Carries the HTTP status so the retry policy can tell a transient failure
- * from a refusal. The message is unchanged from before this class existed.
- */
-/**
  * The exchange cannot be reached ON OUR ACCOUNT: credentials are absent, or
  * Gemini rejected them. Distinct from a genuine failure because it is a known,
  * expected state — a fresh clone has no sandbox key — and the caller should
  * say "not configured", not "something went wrong".
  */
-/** Gemini's own reason codes that mean the key, signature or nonce is wrong. */
-const CREDENTIAL_REASONS =
-  /^(Invalid(Apikey|Signature|Nonce)|Missing(Apikey|Payload|Signature)Header|AuthenticationError)$/i;
-
 export class GeminiUnavailableError extends Error {
   constructor(readonly reason: "not_configured" | "rejected", message: string, readonly exchangeReason?: string) {
     super(message);
     this.name = "GeminiUnavailableError";
   }
 }
+
+/** Gemini's own reason codes that mean the key, signature or nonce is wrong. */
+const CREDENTIAL_REASONS =
+  /^(Invalid(Apikey|Signature|Nonce)|Missing(Apikey|Payload|Signature)Header|AuthenticationError)$/i;
 
 /** The exchange answered, and it has no order under this client ID. */
 export class GeminiOrderNotFoundError extends Error {
@@ -84,6 +80,7 @@ export class GeminiOrderNotFoundError extends Error {
   }
 }
 
+/** Carries the HTTP status so the retry policy can tell a transient failure from a refusal. */
 export class GeminiHttpError extends Error {
   constructor(readonly status: number, path: string, readonly reason?: string) {
     super(`Gemini ${path} responded ${status}`);

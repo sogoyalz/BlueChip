@@ -9,7 +9,7 @@ import ConfirmDialog from "./shared/ConfirmDialog";
 import GeneralContext from "./GeneralContext";
 import { Order, OrderStatus, isResting } from "../types";
 import { API_URL } from "../config";
-import { price as formatPrice } from "./shared/format";
+import { price as formatPrice, quantity } from "./shared/format";
 
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
@@ -22,10 +22,18 @@ const STATUS_CLASS: Record<OrderStatus, string> = {
   REJECTED: "rejected",
 };
 
+const EMPTY_MESSAGE: Record<string, string> = {
+  all: "You haven't placed any orders yet",
+  open: "No open orders",
+  pending: "No orders are awaiting confirmation",
+};
+
 const Orders = () => {
   const [allOrders, setAllOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalOrders, setTotalOrders] = useState<number | null>(null);
+  // An empty list is "no orders"; a failed request is "we don't know".
+  const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState("all");
   const [cursor, setCursor] = useState("");
   const [previousCursors, setPreviousCursors] = useState<string[]>([]);
@@ -44,6 +52,7 @@ const Orders = () => {
       .then((res) => {
         if (version !== requestVersion.current) return;
         setAllOrders(res.data);
+        setFailed(false);
         setNextCursor(res.headers?.["x-next-cursor"] ?? "");
         // The list is one capped page, so its length is a lower bound on the
         // user's order count. The backend sends the real total; fall back to
@@ -55,6 +64,11 @@ const Orders = () => {
         if (version !== requestVersion.current) return;
         console.error("Failed to load orders:", err);
         if (showSpinner) {
+          // These rows belong to the previous filter or page.
+          setAllOrders([]);
+          setNextCursor("");
+          setTotalOrders(null);
+          setFailed(true);
           toast.error("Could not load orders.", { toastId: "orders-error" });
         }
       })
@@ -137,8 +151,8 @@ const Orders = () => {
         o.status !== "FILLED" &&
         typeof o.filledQty === "number" &&
         o.filledQty < o.qty
-          ? `${o.filledQty} / ${o.qty}`
-          : o.qty,
+          ? `${quantity(o.filledQty)} / ${quantity(o.qty)}`
+          : quantity(o.qty),
     },
     {
       key: "price",
@@ -191,7 +205,7 @@ const Orders = () => {
         isResting(o.status) && o.type === "LIMIT" ? (
           <button
             className="btn btn-grey btn-small"
-            aria-label={`Cancel ${o.side.toLowerCase()} order for ${o.qty} ${o.symbol}`}
+            aria-label={`Cancel ${o.side.toLowerCase()} order for ${quantity(o.qty)} ${o.symbol}`}
             onClick={() => setPendingCancel(o)}
           >
             Cancel
@@ -205,7 +219,7 @@ const Orders = () => {
   return (
     <>
       <h1 className="title">
-        Orders ({totalOrders ?? allOrders.length})
+        Orders{totalOrders !== null && ` (${totalOrders})`}
         {openCount > 0 && ` · ${openCount} open`}
       </h1>
 
@@ -231,11 +245,15 @@ const Orders = () => {
         loading={loading}
         loadingLabel="Loading orders…"
         emptyContent={
-          <EmptyState
-            message="You haven't placed any orders yet"
-            actionLabel="Get started"
-            onAction={() => navigate("/")}
-          />
+          failed ? (
+            <EmptyState message="Couldn't load orders. Retrying…" />
+          ) : (
+            <EmptyState
+              message={EMPTY_MESSAGE[filter]}
+              actionLabel={filter === "all" ? "Get started" : undefined}
+              onAction={() => navigate("/")}
+            />
+          )
         }
       />
 
@@ -262,7 +280,7 @@ const Orders = () => {
               This cannot be undone. The order is resting on the exchange and may
               still fill before the cancellation reaches it.
               <span className="confirm-detail">
-                {pendingCancel.side} {pendingCancel.qty} {pendingCancel.symbol}
+                {pendingCancel.side} {quantity(pendingCancel.qty)} {pendingCancel.symbol}
                 {typeof pendingCancel.limitPrice === "number"
                   ? ` at ${formatPrice(pendingCancel.limitPrice, 18)}`
                   : ""}

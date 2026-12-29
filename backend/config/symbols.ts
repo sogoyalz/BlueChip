@@ -1,6 +1,6 @@
 // Curated list of Gemini spot pairs the platform supports. Kept small so
 // the REST poller stays well under Gemini's public rate limit
-// (10 symbols x 6 polls/min = 60 req/min vs the 120/min cap).
+// (10 symbols x 5 polls/min = 50 req/min vs the 120/min cap).
 
 export interface SymbolInfo {
   symbol: string; // Gemini pair id, e.g. "BTCUSD"

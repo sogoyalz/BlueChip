@@ -21,7 +21,8 @@ router.get("/api/portfolio/history", verifyToken, async (req, res) => {
   try {
     const range = String(req.query.range || "1M");
     const match: Record<string, unknown> = {};
-    if (RANGE_MS[range]) {
+    // hasOwn: "constructor" is truthy on any object, and became an invalid date.
+    if (Object.hasOwn(RANGE_MS, range)) {
       match.ts = { $gte: new Date(Date.now() - RANGE_MS[range]) };
     } else if (range !== "ALL") {
       res.status(400).json({ message: "range must be 1D, 1W, 1M or ALL" });

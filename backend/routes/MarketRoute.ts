@@ -6,6 +6,7 @@ import { SYMBOLS, isSupported } from "../config/symbols";
 import { getAllPrices } from "../services/priceFeed";
 import { getDepth } from "../services/orderBook";
 import { getSandboxQuote } from "../services/sandboxQuote";
+import { feedAliveAt } from "../services/geminiWs";
 import { addClient, hasCapacity, removeClient } from "../services/sse";
 import { marketLimiter } from "../middlewares/rateLimit";
 import { log } from "../util/logger";
@@ -52,14 +53,20 @@ router.get("/api/stream", (req, res) => {
 // Top of the live order book, maintained from Gemini's l2 WebSocket feed.
 // Empty sides simply mean the WS hasn't (re)connected yet — the dashboard
 // hides the panel rather than erroring.
-router.get("/api/book/:symbol", marketLimiter, (req, res) => {
+// Served from memory, so only the app-wide limit applies: the tighter one is for
+// routes that call the exchange, and polling this used up most of it.
+router.get("/api/book/:symbol", (req, res) => {
   const symbol = String(req.params.symbol).toUpperCase();
   if (!isSupported(symbol)) {
     res.status(400).json({ message: "Unknown or unsupported symbol" });
     return;
   }
   // sentAt lets the browser age the book by this server's clock, not its own.
-  res.json({ symbol, ...getDepth(symbol, 10), sentAt: Date.now() });
+  // Changes arrive in order on one socket, so any later message (a heartbeat, or
+  // another market's trade) confirms that a quiet book still stands.
+  const depth = getDepth(symbol, 10);
+  const updatedAt = depth.updatedAt && Math.max(depth.updatedAt, feedAliveAt());
+  res.json({ symbol, ...depth, updatedAt, sentAt: Date.now() });
 });
 
 // Orders fill on Gemini's sandbox, whose prices can be far from the live market
@@ -83,6 +90,23 @@ router.get("/api/sandbox-quote/:symbol", marketLimiter, async (req, res) => {
 const SHORT_TTL_MS = 60_000; // <= 30m candles
 const LONG_TTL_MS = 300_000; // 1hr+ candles
 const candleCache = new Map<string, { candles: Candle[]; fetchedAt: number }>();
+const candlesInFlight = new Map<string, Promise<Candle[]>>();
+
+/** Everyone waiting for the same expired chart shares one exchange call. */
+function loadCandles(key: string, symbol: string, timeframe: CandleTimeframe): Promise<Candle[]> {
+  let pending = candlesInFlight.get(key);
+  if (!pending) {
+    pending = fetchCandles(symbol, timeframe)
+      .then((newestFirst) => {
+        const candles = newestFirst.slice().reverse(); // charts want ascending time
+        candleCache.set(key, { candles, fetchedAt: Date.now() });
+        return candles;
+      })
+      .finally(() => candlesInFlight.delete(key));
+    candlesInFlight.set(key, pending);
+  }
+  return pending;
+}
 
 router.get("/api/candles/:symbol", marketLimiter, async (req, res) => {
   const symbol = String(req.params.symbol).toUpperCase();
@@ -103,20 +127,17 @@ router.get("/api/candles/:symbol", marketLimiter, async (req, res) => {
     : LONG_TTL_MS;
   const cached = candleCache.get(key);
   if (cached && Date.now() - cached.fetchedAt < ttl) {
-    res.json({ symbol, timeframe, candles: cached.candles });
+    res.json({ symbol, timeframe, candles: cached.candles, stale: false });
     return;
   }
 
   try {
-    // Gemini returns newest-first; charts want ascending time.
-    const candles = (await fetchCandles(symbol, timeframe)).slice().reverse();
-    candleCache.set(key, { candles, fetchedAt: Date.now() });
-    res.json({ symbol, timeframe, candles });
+    res.json({ symbol, timeframe, candles: await loadCandles(key, symbol, timeframe), stale: false });
   } catch (err) {
     log.error("market.candles_failed", { symbol, timeframe, servedStale: Boolean(cached), err: err as Error });
     if (cached) {
-      // Serve stale data over an error page.
-      res.json({ symbol, timeframe, candles: cached.candles });
+      // Old data beats an error page, as long as it says it is old.
+      res.json({ symbol, timeframe, candles: cached.candles, stale: true });
       return;
     }
     res.status(502).json({ message: "Could not fetch candle data — try again shortly" });

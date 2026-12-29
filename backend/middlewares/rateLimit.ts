@@ -34,7 +34,7 @@ export const orderLimiter = rateLimit({
   message: { message: "Too many orders — slow down a little" },
 });
 
-// Public market-data routes that proxy to Gemini (candles, order book).
+// Public market-data routes that proxy to Gemini (candles, sandbox prices).
 // These are unauthenticated and each can trigger an upstream fetch, so they
 // get a tighter per-IP cap than the app-wide backstop.
 export const marketLimiter = rateLimit({

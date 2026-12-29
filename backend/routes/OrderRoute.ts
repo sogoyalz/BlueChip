@@ -28,7 +28,9 @@ function orderSummary(order: IOrder & { _id?: unknown }) {
 /** Failures with a definite meaning. Returns false for anything unexpected. */
 function respondKnownFailure(res: Response, err: unknown): boolean {
   if (err instanceof OrderError) {
-    res.status(err.status).json({ message: err.message });
+    // The code tells the ticket this attempt is over, so that submitting again
+    // is a new order rather than a replay of the same refusal.
+    res.status(err.status).json({ message: err.message, ...(err.refused ? { code: "order_refused" } : {}) });
     return true;
   }
   // Same distinction as the account routes: an unconfigured or rejected key is

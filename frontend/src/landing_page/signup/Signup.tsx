@@ -102,6 +102,7 @@ function Signup() {
               name="username"
               className="form-control"
               placeholder="Choose a username"
+              maxLength={32}
               onChange={handleChange}
               required
             />

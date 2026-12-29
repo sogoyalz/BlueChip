@@ -71,3 +71,9 @@ describe("backoffDelay", () => {
     expect(backoffDelay(2, () => 1)).toBe(4800); // 4000 * 1.2
   });
 });
+
+test("a streamed price before the first ticker leaves the 24h change unknown, not zero", () => {
+  handleWsMessage(JSON.stringify({ type: "trade", symbol: "BTCUSD", price: 50500 }));
+  expect(getPrice("BTCUSD")?.price).toBe(50500);
+  expect(getPrice("BTCUSD")?.changePct24h).toBeUndefined();
+});

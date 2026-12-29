@@ -30,8 +30,14 @@ export const signedUsd = (n: number, dp = 2): string =>
   (n >= 0 ? "+" : "-") + usdAbs(n, dp);
 
 /** "+1.23%" / "-1.23%". */
-export const pct = (n: number, dp = 2): string =>
-  (n >= 0 ? "+" : "") + n.toFixed(dp) + "%";
+export const pct = (n: number | null | undefined, dp = 2): string =>
+  typeof n === "number" && Number.isFinite(n) ? (n >= 0 ? "+" : "") + n.toFixed(dp) + "%" : NON_FINITE;
+
+/** A quantity in full. String() switches to "1e-8" for the smallest amounts. */
+export const quantity = (n: number | null | undefined): string =>
+  typeof n === "number" && Number.isFinite(n)
+    ? n.toLocaleString("en-US", { maximumFractionDigits: 18, useGrouping: false })
+    : NON_FINITE;
 
 /**
  * Market prices carry more decimals as they get smaller — 80,412.55 needs two,

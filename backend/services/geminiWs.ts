@@ -20,6 +20,8 @@ const WS_URL = process.env.GEMINI_WS_URL || "wss://api.gemini.com/v2/marketdata"
 
 export const WATCHDOG_TIMEOUT_MS = 30_000;
 const WATCHDOG_CHECK_MS = 10_000;
+// The watchdog covers sockets that opened. This covers ones that never do.
+const HANDSHAKE_TIMEOUT_MS = 10_000;
 const BACKOFF_BASE_MS = 1_000;
 const BACKOFF_CAP_MS = 30_000;
 
@@ -34,6 +36,11 @@ let stopped = true;
 
 export function isWsConnected(): boolean {
   return connected;
+}
+
+/** When the open socket last delivered anything, heartbeats included; 0 if closed. */
+export function feedAliveAt(): number {
+  return connected ? lastMessageAt : 0;
 }
 
 /** Backoff delay for the given attempt number: 1s, 2s, 4s … capped at 30s, ±20% jitter. */
@@ -97,7 +104,7 @@ function connect(): void {
   const gen = ++generation;
 
   console.log(`[geminiWs] connecting (attempt ${attempts + 1})`);
-  const socket = new WebSocket(WS_URL);
+  const socket = new WebSocket(WS_URL, { handshakeTimeout: HANDSHAKE_TIMEOUT_MS });
   ws = socket;
 
   const isStale = () => gen !== generation || stopped;

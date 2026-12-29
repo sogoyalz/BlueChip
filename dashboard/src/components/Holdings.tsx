@@ -9,14 +9,14 @@ import PnLValue from "./shared/PnLValue";
 import StatCard from "./shared/StatCard";
 import { Holding } from "../types";
 import { API_URL } from "../config";
-import { num, price as fmtPrice, usd } from "./shared/format";
+import { num, price as fmtPrice, quantity, usd } from "./shared/format";
 import { accountErrorMessage, accountErrorToast } from "./shared/apiError";
 import GeneralContext from "./GeneralContext";
 
 
 const columns: Column<Holding>[] = [
   { key: "symbol", label: "Asset" },
-  { key: "qty", label: "Qty." },
+  { key: "qty", label: "Qty.", render: (h) => quantity(h.qty) },
   // fmtPrice, not num: num is fixed at 2dp, which rounds DOGE at 0.0899 to
   // "0.09" and LINK at 1.3905 to "1.39". Carrying more decimals as the price
   // gets smaller is the entire reason price() exists.

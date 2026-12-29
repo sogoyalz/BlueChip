@@ -34,7 +34,7 @@ if (command === "dev") {
 } else if (command === "setup") {
   for (const app of [...apps, "e2e"]) run(app, ["ci"]);
 } else if (command === "browsers") {
-  run("e2e", ["exec", "--", "playwright", "install", "chromium"]);
+  run("e2e", ["exec", "--", "playwright", "install", "chromium", "webkit"]);
 } else if (command === "deployment") {
   run("backend", ["run", "build"]);
   for (const target of ["gateway", "fullstack"]) {

@@ -65,3 +65,18 @@ test("a denied operator request displays the backend error and no queue", async 
   expect(await screen.findByRole("alert")).toHaveTextContent("Operator access required");
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
 });
+
+test("an order the exchange never received can be closed with a reason", async () => {
+  get.mockResolvedValue({ data: { order: { ...order, canClose: true }, isOperator: true } });
+  post.mockResolvedValue({ data: { message: "Order closed. Nothing was sent to the exchange." } }); renderDetails();
+  fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "Outage" } });
+  fireEvent.click(screen.getByRole("button", { name: "Close order" }));
+  expect(await screen.findByText(/Nothing was sent to the exchange/)).toBeInTheDocument();
+  expect(post).toHaveBeenCalledWith(expect.stringContaining("/api/operations/orders/o1/close"), { reason: "Outage" }, { withCredentials: true });
+});
+
+test("closing isn't offered unless the server says it is possible", async () => {
+  get.mockResolvedValue({ data: { order, isOperator: true } }); renderDetails();
+  await screen.findByText("original-exchange-id");
+  expect(screen.queryByRole("button", { name: "Close order" })).not.toBeInTheDocument();
+});

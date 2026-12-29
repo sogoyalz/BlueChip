@@ -10,7 +10,8 @@ export type PriceSource = "rest" | "ws";
 
 export interface PriceEntry {
   price: number;
-  changePct24h: number;
+  /** Absent until the REST ticker has supplied it: only that carries it. */
+  changePct24h?: number;
   updatedAt: number; // epoch ms
   source: PriceSource;
 }
@@ -60,7 +61,7 @@ export function setPrice(
   if (!isUsablePrice(entry.price)) return;
   const prev = cache.get(symbol.toUpperCase());
   cache.set(symbol.toUpperCase(), {
-    changePct24h: entry.changePct24h ?? prev?.changePct24h ?? 0,
+    changePct24h: entry.changePct24h ?? prev?.changePct24h,
     updatedAt: entry.updatedAt ?? Date.now(),
     source: entry.source ?? "rest",
     price: entry.price,
@@ -105,7 +106,7 @@ export async function pollOnce(): Promise<void> {
       }
       cache.set(symbol, {
         price: next,
-        changePct24h: Number.isFinite(ticker.changePct24h) ? ticker.changePct24h : 0,
+        changePct24h: Number.isFinite(ticker.changePct24h) ? ticker.changePct24h : prev?.changePct24h,
         updatedAt: Date.now(),
         source: wsIsFresher ? "ws" : "rest",
       });

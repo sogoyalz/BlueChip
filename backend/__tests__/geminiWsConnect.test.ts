@@ -16,7 +16,7 @@ class FakeSocket {
   sent: string[] = [];
   terminated = false;
 
-  constructor(public url: string) {
+  constructor(public url: string, public options?: { handshakeTimeout?: number }) {
     FakeSocket.instances.push(this);
   }
   on(event: string, fn: Handler) {
@@ -37,8 +37,8 @@ class FakeSocket {
 jest.mock("ws", () => ({
   __esModule: true,
   default: class {
-    constructor(url: string) {
-      return new (require("./geminiWsConnect.test").FakeSocketRef)(url) as never;
+    constructor(url: string, options?: object) {
+      return new (require("./geminiWsConnect.test").FakeSocketRef)(url, options) as never;
     }
   },
 }));
@@ -51,6 +51,7 @@ import {
   startGeminiWs,
   stopGeminiWs,
   isWsConnected,
+  feedAliveAt,
   backoffDelay,
 } from "../services/geminiWs";
 
@@ -78,6 +79,14 @@ describe("connecting", () => {
     expect(sub.type).toBe("subscribe");
     expect(sub.subscriptions[0].name).toBe("l2");
     expect(sub.subscriptions[0].symbols).toContain("BTCUSD");
+  });
+
+  test("a server that accepts the connection but never answers is given up on", () => {
+    // The watchdog only covers sockets that opened, so without this limit the
+    // feed waits forever and the order book never comes back.
+    startGeminiWs();
+    expect(latest().options?.handshakeTimeout).toBeGreaterThan(0);
+    expect(latest().options?.handshakeTimeout).toBeLessThanOrEqual(30_000);
   });
 
   test("starting twice does not open a second socket", () => {
@@ -185,4 +194,16 @@ describe("stopping", () => {
     jest.advanceTimersByTime(60_000);
     expect(FakeSocket.instances).toHaveLength(1);
   });
+});
+
+test("the feed counts as alive only while its socket is open", () => {
+  expect(feedAliveAt()).toBe(0);
+  startGeminiWs();
+  expect(feedAliveAt()).toBe(0);
+  latest().emit("open");
+  jest.advanceTimersByTime(5_000);
+  latest().emit("message", JSON.stringify({ type: "heartbeat" }));
+  expect(feedAliveAt()).toBe(Date.now());
+  latest().emit("close");
+  expect(feedAliveAt()).toBe(0);
 });

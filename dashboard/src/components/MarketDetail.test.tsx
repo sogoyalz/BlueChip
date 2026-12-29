@@ -70,6 +70,12 @@ describe("the market page", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(/unavailable/i);
     expect(screen.queryByTestId("candles")).not.toBeInTheDocument();
   });
+  test("says when the server could only send an old chart", async () => {
+    mockedGet.mockResolvedValue({ data: { candles: candles(300), stale: true } });
+    renderPage();
+    expect(await screen.findByText(/This chart is out of date/)).toBeInTheDocument();
+    expect(screen.getByTestId("candles")).toBeInTheDocument();
+  });
   test("names the pair in an h1, like every other route", async () => {
     renderPage();
     const h1 = await screen.findByRole("heading", { level: 1 });

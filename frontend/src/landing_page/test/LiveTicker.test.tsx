@@ -51,6 +51,22 @@ describe('LiveTicker Component', () => {
         }
     });
 
+    test("doesn't call prices live when the backend is repeating old ones", async () => {
+        const sent = Date.now();
+        mockedGet.mockResolvedValue({ data: { updatedAt: sent, prices: {
+            BTCUSD: { price: 100, changePct24h: 1, updatedAt: sent - 60_000 },
+        } } });
+        render(<LiveTicker />);
+        expect(await screen.findByText(/Last known prices/)).toBeInTheDocument();
+    });
+
+    test("shows a price whose 24h change isn't known yet, without inventing one", async () => {
+        mockedGet.mockResolvedValue({ data: { prices: { BTCUSD: { price: 100 } } } });
+        render(<LiveTicker />);
+        expect(await screen.findByText('$100.00')).toBeInTheDocument();
+        expect(screen.queryByText(/%/)).not.toBeInTheDocument();
+    });
+
     test("the direction is in the text, not only the arrow and the colour", async () => {
         // Math.abs() stripped the sign, so a 2.40% fall and a 2.40% rise
         // rendered the same digits — the difference lived entirely in a ▲/▼
