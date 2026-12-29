@@ -5,6 +5,7 @@ import { Router } from "express";
 import { SYMBOLS, isSupported } from "../config/symbols";
 import { getAllPrices } from "../services/priceFeed";
 import { getDepth } from "../services/orderBook";
+import { getSandboxQuote } from "../services/sandboxQuote";
 import { addClient, hasCapacity, removeClient } from "../services/sse";
 import { marketLimiter } from "../middlewares/rateLimit";
 import { log } from "../util/logger";
@@ -59,6 +60,22 @@ router.get("/api/book/:symbol", marketLimiter, (req, res) => {
   }
   // sentAt lets the browser age the book by this server's clock, not its own.
   res.json({ symbol, ...getDepth(symbol, 10), sentAt: Date.now() });
+});
+
+// Orders fill on Gemini's sandbox, whose prices can be far from the live market
+// shown everywhere else. The order ticket shows these next to the live price.
+router.get("/api/sandbox-quote/:symbol", marketLimiter, async (req, res) => {
+  const symbol = String(req.params.symbol).toUpperCase();
+  if (!isSupported(symbol)) {
+    res.status(400).json({ message: "Unknown or unsupported symbol" });
+    return;
+  }
+  try {
+    res.json({ symbol, ...(await getSandboxQuote(symbol)) });
+  } catch (err) {
+    log.warn("market.sandbox_quote_failed", { symbol, err: err as Error });
+    res.status(502).json({ message: "Sandbox prices are unavailable right now" });
+  }
 });
 
 // Candle cache: short timeframes change often, long ones barely move —

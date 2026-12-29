@@ -210,6 +210,35 @@ test.describe("accessibility", () => {
     expect(describeViolations(violations)).toBe("");
   });
 
+  test("the ticket warns about unfillable orders and fits small screens", async ({ page }) => {
+    await page.route("**/api/sandbox-quote/*", (route) => route.fulfill({
+      status: 200,
+      headers: { "access-control-allow-origin": URLS.dashboard, "access-control-allow-credentials": "true" },
+      contentType: "application/json",
+      body: JSON.stringify({ symbol: "BTCUSD", bid: null, ask: 64590.92 }),
+    }));
+    await signIn(page);
+    await page.goto(`${URLS.dashboard}/market/BTCUSD`);
+    for (const [width, height] of [[1280, 720], [375, 667], [320, 568], [667, 375]]) {
+      await page.setViewportSize({ width, height });
+      await page.getByRole("main").getByRole("button", { name: "Buy", exact: true }).click({ timeout: 10_000 });
+      const ticket = page.getByRole("dialog");
+      await expect(ticket.getByRole("status")).toContainText("more than 1% above");
+      await expect(ticket.getByText("No buyers")).toBeVisible();
+      const box = (await ticket.boundingBox())!;
+      expect(box.y, `top at ${width}x${height}`).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, `bottom at ${width}x${height}`).toBeLessThanOrEqual(height);
+      const { violations } = await scan(page);
+      expect(describeViolations(violations)).toBe("");
+      const cancel = ticket.getByRole("button", { name: "Cancel" });
+      await cancel.scrollIntoViewIfNeeded();
+      await expect(cancel).toBeInViewport();
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${width}x${height}.png` });
+      await cancel.click();
+      await expect(ticket).toBeHidden();
+    }
+  });
+
   test("delayed prices retain readable contrast", async ({ page }) => {
     const old = () => JSON.stringify({
       updatedAt: Date.now(),

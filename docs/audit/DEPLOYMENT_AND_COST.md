@@ -35,7 +35,7 @@ single elected worker first.
   and 404 for unknown API routes.
 - Warm responses took 117 to 378 ms.
 - Memory was 53 to 67 MB of a 512 MB limit.
-- The site still runs the code from before this audit.
+- These checks were made before the audit fixes were deployed on December 29, 2026.
 
 ## Sources
 

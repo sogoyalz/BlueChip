@@ -3,6 +3,7 @@ import React, { useRef } from "react";
 import { TradeMode } from "../../types";
 import { useModalA11y } from "./useModalA11y";
 import { useOrderTicket } from "./useOrderTicket";
+import { marketOrderWarning, useSandboxQuote } from "./useSandboxQuote";
 
 import "./BuySellModal.css";
 import { usd, quoteUsd } from "./format";
@@ -28,6 +29,9 @@ const BuySellModal = ({ uid, initialMode = "BUY" }: BuySellModalProps) => {
     submit,
     close,
   } = useOrderTicket(uid, initialMode);
+
+  const sandbox = useSandboxQuote(uid);
+  const warning = orderType === "MARKET" ? marketOrderWarning(sandbox, livePrice, isBuy, base) : null;
 
   const modalRef = useRef<HTMLDivElement>(null);
   // Cancel stays clickable mid-flight, so Escape does the same thing it does.
@@ -143,6 +147,25 @@ const BuySellModal = ({ uid, initialMode = "BUY" }: BuySellModalProps) => {
               </fieldset>
             )}
           </div>
+
+          <section className="sandbox-quote" aria-label="Sandbox prices">
+            <p>Orders fill at Gemini sandbox prices, not the live price.</p>
+            {sandbox === null ? (
+              <p>Sandbox prices are unavailable right now.</p>
+            ) : (
+              <dl>
+                <div className={isBuy ? "current" : undefined}>
+                  <dt>Buy at</dt>
+                  <dd>{!sandbox ? "…" : sandbox.ask === null ? "No sellers" : quoteUsd(sandbox.ask)}</dd>
+                </div>
+                <div className={isBuy ? undefined : "current"}>
+                  <dt>Sell at</dt>
+                  <dd>{!sandbox ? "…" : sandbox.bid === null ? "No buyers" : quoteUsd(sandbox.bid)}</dd>
+                </div>
+              </dl>
+            )}
+            <p role="status" className="sandbox-warning">{warning}</p>
+          </section>
         </div>
 
         <div className="buttons">

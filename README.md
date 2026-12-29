@@ -41,7 +41,7 @@ Placing a limit order and watching the sandbox matching engine fill it:
 
 ### Displayed prices and fill prices differ
 
-Watchlist, charts and order book show Gemini's **live** market. Orders fill on Gemini's **sandbox**, which has its own thin order book. The two can be far apart, so a fill may not match the price on screen. A market order is capped at 1% from the displayed price and is rejected, with a reason, when the sandbox has nothing inside that range. A limit order lets you choose your own price.
+Watchlist, charts and order book show Gemini's **live** market. Orders fill on Gemini's **sandbox**, which has its own thin order book. The two can be far apart, so a fill may not match the price on screen. The order ticket shows the sandbox's best buy and sell prices next to the live price, and warns when a market order can't fill. A market order is capped at 1% from the displayed price and is rejected, with a reason, when the sandbox has nothing inside that range. A limit order lets you choose your own price.
 
 ---
 
@@ -194,6 +194,7 @@ Base URL: `http://localhost:3002`
 | `GET` | `/api/prices` | — | Live price cache (all symbols) |
 | `GET` | `/api/stream` | — | Live prices over Server-Sent Events |
 | `GET` | `/api/book/:symbol` | — | Top 10 bids/asks from the live order book |
+| `GET` | `/api/sandbox-quote/:symbol` | — | Best sandbox bid and ask, where orders fill (`null` for an empty side) |
 | `GET` | `/api/candles/:symbol?timeframe=1hr` | — | OHLCV history (cached proxy) |
 | `GET` | `/api/holdings` | ✅ | The shared account's holdings, enriched with live prices |
 | `GET` | `/api/account` | ✅ | Shared cash balance + portfolio value |

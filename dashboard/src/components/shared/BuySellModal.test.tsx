@@ -327,3 +327,43 @@ describe("BuySellModal keyboard access", () => {
     expect(price).toHaveAttribute("tabindex", "-1");
   });
 });
+
+describe("sandbox prices in the ticket", () => {
+  const withQuote = (quote: unknown) =>
+    mockedGet.mockImplementation((url: string) =>
+      url.includes("/api/sandbox-quote/BTCUSD")
+        ? quote instanceof Error ? Promise.reject(quote) : Promise.resolve({ data: quote })
+        : Promise.resolve({ data: { balance: 100000 } }));
+
+  test("shows both prices, and warns only for the side and type that can't fill", async () => {
+    withQuote({ bid: 49900, ask: 64590.92 });
+    renderModal();
+    expect(await screen.findByText("$64,590.92")).toBeInTheDocument();
+    expect(screen.getByText("$49,900.00")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/more than 1% above the live price/);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Sell" }));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Buy" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Limit" }));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  test("an empty side reads as nobody trading, not a price", async () => {
+    withQuote({ bid: 49900, ask: null });
+    renderModal();
+    expect(await screen.findByText("No sellers")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/Nobody is selling BTC/);
+  });
+
+  test("missing sandbox prices never block an order", async () => {
+    withQuote(new Error("502"));
+    mockedPost.mockResolvedValue({ data: { order: { status: "FILLED", qty: 1, fillPrice: 50000 } } });
+    renderModal();
+    expect(await screen.findByText(/Sandbox prices are unavailable/)).toBeInTheDocument();
+    enterQty("1");
+    clickBuy();
+    await waitFor(() => expect(mockedPost).toHaveBeenCalledTimes(1));
+  });
+});
