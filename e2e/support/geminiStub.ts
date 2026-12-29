@@ -63,6 +63,13 @@ export async function startGeminiStub(): Promise<GeminiStub> {
       });
     }
 
+    if (path.startsWith("/v1/book/")) {
+      return send({
+        bids: [{ price: "49990.00", amount: "5" }],
+        asks: [{ price: "50010.00", amount: "5" }],
+      });
+    }
+
     if (/^\/v2\/candles\//.test(path)) return send(candles());
 
     if (path === "/v1/balances") {

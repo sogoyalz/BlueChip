@@ -75,6 +75,11 @@ test.describe("the order journey, end to end", () => {
     const ticket = page.getByRole("dialog", { name: /buy btcusd/i });
     await expect(ticket).toBeVisible();
 
+    // The stub's sandbox book, read through the real endpoint.
+    await expect(ticket.getByText("$50,010.00")).toBeVisible();
+    await expect(ticket.getByText("$49,990.00")).toBeVisible();
+    await expect(ticket.getByRole("status")).toBeEmpty();
+
     await ticket.locator("#qty").fill("0.25");
     await ticket.getByRole("button", { name: /^buy$/i }).click();
 

@@ -36,7 +36,7 @@ the original code and failed there.
 
 | Sev | Issue | Suggested next step |
 |---|---|---|
-| P1 | Displayed prices are Gemini's live market but orders fill on its sandbox. On the day checked, BTC and DOGE market buys could not fill | Show the sandbox bid and ask in the order ticket |
+| P2 | Displayed prices are Gemini's live market but orders fill on its sandbox. The order ticket now shows the sandbox prices and warns when a market order can't fill, but the gap itself remains | None: it comes from the sandbox |
 | P2 | An order the exchange never received stays UNKNOWN forever | Let an operator close it, with a recorded reason |
 | P2 | Resting orders are not reconciled while the free host sleeps | Always-on instance |
 | P2 | Alerts reach only the server log | Set `MONITORING_WEBHOOK_URL` |

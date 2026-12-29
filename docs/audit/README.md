@@ -12,8 +12,12 @@ Gemini's live market while orders fill on its sandbox.
 
 **Not verified:** no order was sent to the real Gemini sandbox during this audit.
 Order results come from a local exchange simulator through the real signed client.
-The live site still runs the code from before these fixes. Firefox, physical
+Firefox, physical
 phones and long browser sessions were not tested.
+
+**After the audit:** the fixes were deployed on December 29, 2026. The order ticket
+was then changed to show sandbox prices and warn when a market order can't fill.
+The test counts and scores below are from the audit itself.
 
 ## Tests
 
@@ -118,7 +122,7 @@ Scores are judgements based on the evidence, out of 100.
 19. **Mobile works?** Yes at emulated sizes.
 20. **Render reliable?** Yes when awake.
 21. **AWS justified?** No.
-22. **Ready for public sandbox users?** As a demo, once these fixes are deployed.
+22. **Ready for public sandbox users?** As a demo.
 23. **What would a fintech engineer criticise?** Two price sources, one shared
     account, no ledger, no alerting, and one process holding critical state.
 24. **What would a senior engineer improve?** Manual order resolution, alerting
@@ -129,7 +133,7 @@ Scores are judgements based on the evidence, out of 100.
 
 ## Next ten improvements
 
-1. Show the sandbox bid and ask in the order ticket.
+1. Show the sandbox bid and ask in the order ticket. Done after the audit.
 2. Let an operator close orders the exchange never received.
 3. Send alerts somewhere a person will see them.
 4. Move to an always-on instance once people keep resting orders.

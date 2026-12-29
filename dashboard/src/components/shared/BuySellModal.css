@@ -14,7 +14,8 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  overflow: hidden;
+  max-height: calc(100dvh - 24px);
+  overflow: hidden auto;
 }
 
 .trade-modal .window-header {
@@ -160,4 +161,47 @@
   font-size: 0.68rem;
   color: var(--ink-3);
   background: var(--bg);
+}
+
+.sandbox-quote {
+  margin-top: 14px;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+}
+
+.sandbox-quote p {
+  margin: 0;
+}
+
+.sandbox-quote dl {
+  display: flex;
+  gap: 12px;
+  margin: 8px 0 0;
+}
+
+.sandbox-quote dl > div {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+/* The side this order would trade against. */
+.sandbox-quote dl > div.current {
+  border-color: var(--ink-3);
+}
+
+.sandbox-quote dd {
+  margin: 2px 0 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.sandbox-quote .sandbox-warning:not(:empty) {
+  margin-top: 10px;
+  color: var(--ink);
 }

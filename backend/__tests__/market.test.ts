@@ -118,3 +118,63 @@ describe("GET /api/candles/:symbol", () => {
     }
   });
 });
+
+describe("GET /api/sandbox-quote/:symbol", () => {
+  const realFetch = global.fetch;
+  const upstream = jest.fn();
+  // Each test uses its own pair: quotes are cached for a few seconds.
+  const book = (bids: unknown, asks: unknown) =>
+    upstream.mockResolvedValue({ ok: true, status: 200, json: async () => ({ bids, asks }) });
+  const level = (price: string) => [{ price, amount: "0.1" }];
+
+  beforeEach(() => { upstream.mockReset(); global.fetch = upstream as unknown as typeof fetch; });
+  afterEach(() => { global.fetch = realFetch; });
+
+  test("returns the best sandbox prices, from the sandbox host", async () => {
+    book(level("50318.0"), level("64590.92"));
+    const res = await request(app).get("/api/sandbox-quote/btcusd");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ symbol: "BTCUSD", bid: 50318, ask: 64590.92 });
+    expect(upstream.mock.calls[0][0]).toBe("https://api.sandbox.gemini.com/v1/book/btcusd?limit_bids=1&limit_asks=1");
+  });
+
+  test("an empty side is null, not zero", async () => {
+    book(level("61.79"), []);
+    const res = await request(app).get("/api/sandbox-quote/SOLUSD");
+    expect(res.body).toEqual({ symbol: "SOLUSD", bid: 61.79, ask: null });
+  });
+
+  test("simultaneous and repeated requests share one upstream call", async () => {
+    book(level("1535.35"), level("1553.4"));
+    await Promise.all(Array.from({ length: 5 }, () => request(app).get("/api/sandbox-quote/ETHUSD")));
+    await request(app).get("/api/sandbox-quote/ETHUSD");
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
+  test("an expired quote is not served when the sandbox stops answering", async () => {
+    book(level("0.09416"), level("0.0947"));
+    expect((await request(app).get("/api/sandbox-quote/DOGEUSD")).status).toBe(200);
+    const now = Date.now();
+    const clock = jest.spyOn(Date, "now").mockReturnValue(now + 6_000);
+    upstream.mockRejectedValue(new Error("timeout"));
+    const res = await request(app).get("/api/sandbox-quote/DOGEUSD");
+    clock.mockRestore();
+    expect(res.status).toBe(502);
+    expect(res.body.bid).toBeUndefined();
+  });
+
+  test.each([
+    ["an error status", { ok: false, status: 503, json: async () => ({}) }],
+    ["a null body", { ok: true, status: 200, json: async () => null }],
+    ["a missing side", { ok: true, status: 200, json: async () => ({ bids: [] }) }],
+    ["a bad price", { ok: true, status: 200, json: async () => ({ bids: level("0"), asks: [] }) }],
+  ])("%s is a 502", async (_name, reply) => {
+    upstream.mockResolvedValue(reply);
+    expect((await request(app).get("/api/sandbox-quote/LTCUSD")).status).toBe(502);
+  });
+
+  test("rejects an unsupported symbol without calling the sandbox", async () => {
+    expect((await request(app).get("/api/sandbox-quote/AAPL")).status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+});
