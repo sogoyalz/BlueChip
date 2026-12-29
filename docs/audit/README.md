@@ -20,8 +20,8 @@ Firefox, physical
 phones and long browser sessions were not tested.
 
 **Second pass:** the whole project was reviewed again on December 29, 2026, after
-the first fixes went live. It found 19 more problems. 18 are fixed locally and not
-yet deployed; the live key is the other.
+the first fixes went live. It found 19 more problems. 18 are fixed; the live
+key is the other.
 
 ## Tests
 
@@ -141,11 +141,11 @@ Scores are judgements based on the evidence, out of 100.
 
 1. Replace the live exchange key.
 2. Send alerts somewhere a person will see them.
-3. Deploy the second-pass fixes.
-4. Repeat the sandbox order check with authorised test funds.
-5. Move to an always-on instance once people keep resting orders.
-6. Run backups somewhere other than one laptop.
-7. Add password reset.
-8. Reduce the dashboard's first load.
-9. Add a linter.
-10. Test on a physical phone and in Firefox.
+3. Repeat the sandbox order check with authorised test funds.
+4. Move to an always-on instance once people keep resting orders.
+5. Run backups somewhere other than one laptop.
+6. Add password reset.
+7. Reduce the dashboard's first load.
+8. Add a linter.
+9. Test on a physical phone.
+10. Test in Firefox.

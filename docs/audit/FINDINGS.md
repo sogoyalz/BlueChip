@@ -34,7 +34,7 @@ the original code and failed there.
 
 ## Second pass
 
-A second full review on December 29, 2026 found these. All are fixed locally
+A second full review on December 29, 2026 found these. All are fixed
 except 21, which needs a new key.
 
 | ID | Sev | Problem | Fix |
