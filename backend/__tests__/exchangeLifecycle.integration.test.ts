@@ -4,6 +4,7 @@
 
 import request from "supertest";
 import mongoose from "mongoose";
+import { connectTestDatabase } from "./support/mongo";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { ExchangeSimulator, units } from "./support/exchangeSimulator";
 
@@ -38,7 +39,7 @@ beforeAll(async () => {
   ({ setPrice } = require("../services/priceFeed"));
   ({ clearBalancesCache, getGeminiBalances } = require("../services/geminiPrivate"));
   mongod = await MongoMemoryServer.create();
-  await mongoose.connect(mongod.getUri("lifecycle"));
+  await connectTestDatabase(mongod.getUri("lifecycle"));
   await OrdersModel.createIndexes();
   const signup = async (name: string) => {
     const res = await csrf(request(app).post("/signup")).send({ email: `${name}@example.com`, username: name, password: "simulator-password" });

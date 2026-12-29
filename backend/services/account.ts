@@ -73,7 +73,7 @@ export async function getHoldings(): Promise<HoldingView[]> {
  * `?? 0` used to stand in for a missing price, which valued the position at
  * nothing and folded that into the total — a figure known to be too low, but
  * presented as definite. Reachable whenever a balance is in an asset outside
- * the eight curated symbols (the shared sandbox account can hold anything), or
+ * the ten curated symbols (the shared sandbox account can hold anything), or
  * before the price cache has warmed.
  *
  * toCents still throws on anything non-finite, so a malformed balance fails

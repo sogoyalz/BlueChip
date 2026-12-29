@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { connectTestDatabase } from "./support/mongo";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import request from "supertest";
 process.env.TOKEN_KEY = "recovery-test-secret-with-at-least-32-characters";
@@ -29,7 +30,7 @@ const filled = (id = "exchange-1") => ({ order_id: id, executed_amount: "0.1", r
 beforeAll(async () => {
   mongo = await MongoMemoryServer.create();
   mongoose.set("sanitizeFilter", true);
-  await mongoose.connect(mongo.getUri());
+  await connectTestDatabase(mongo.getUri());
   await OrdersModel.createIndexes();
 });
 afterAll(async () => { await mongoose.disconnect(); await mongo.stop(); });

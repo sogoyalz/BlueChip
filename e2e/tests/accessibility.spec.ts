@@ -30,10 +30,23 @@ async function signIn(page: Page) {
 // that catch a page with no <h1>, or headings that skip a level, live only in
 // that tag — filtering it out is how the market page kept an <h2> as its own
 // heading while every other route used <h1>, with the scan reporting clean.
-const scan = (page: Page) =>
-  new AxeBuilder({ page })
+const scan = async (page: Page) => {
+  // Measure the colours people read, not a blend caught halfway through a fade.
+  // A fade can start a moment after the click that caused it, so wait for quiet.
+  await page.evaluate(async () => {
+    const fading = () =>
+      document
+        .getAnimations()
+        .some((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity);
+    for (let quiet = 0, tries = 0; quiet < 6 && tries < 60; tries++) {
+      quiet = fading() ? 0 : quiet + 1;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  });
+  return new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
     .analyze();
+};
 
 /**
  * Readable failure output — axe's raw JSON is unusable in a test report. For

@@ -40,13 +40,9 @@ Caddy obtains a publicly trusted certificate when the hostname is correctly conf
 
 Compose forces production mode, SameSite=Lax, the final allowed browser origin, and `RUN_MIGRATIONS=false`. It does not run the legacy destructive migration. The backend waits for its indexes and readiness before the gateway is started. Existing MongoDB records remain in the configured database; this package does not migrate or replace them.
 
-## AWS account and domain status
+## AWS
 
-No AWS resources have been created. An AWS account ID identifies an account but does not grant console/API access. The account plan, credits, region eligibility, and resource permissions must be inspected in an authenticated session before deployment under the user's free-only constraint.
-
-AWS's current Free account plan is limited by time and credits; an existing account is not automatically eligible. Check [AWS plan conditions](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html) and [EC2 eligibility](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html). Do not launch paid-plan resources or assume an alert enforces a zero spending limit.
-
-A purchased domain is not mandatory: CloudFront can provide its own HTTPS hostname. The prepared path layout supports that single origin. An AWS topology still needs to be chosen after account/billing inspection, including secure origin connectivity, outbound access to MongoDB/Gemini, caching disabled for `/backend/*`, forwarding auth cookies and request headers, all API HTTP methods, and suitable streaming timeouts. [CloudFront VPC origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html) can restrict access to the application origin, but outbound networking and all associated costs must be evaluated before provisioning. This is a remaining deployment step, not a claim that CloudFront or EC2 is configured.
+No AWS resources exist for this project. The [cost comparison](../docs/audit/DEPLOYMENT_AND_COST.md) covers the options and when moving would make sense.
 
 ## Public acceptance checks
 
@@ -68,8 +64,8 @@ This explicitly creates at most two BTC sandbox limit orders, each capped at $5 
 
 Set server-only `MONGO_URL`, a newly generated production `TOKEN_KEY`, `GEMINI_API_KEY`, `GEMINI_API_SECRET`, and `OPERATOR_USER_IDS`. Keep production mode, SameSite=Lax, and `RUN_MIGRATIONS=false`. The existing local backend must be stopped before the cloud backend uses the same Gemini key. Store secrets in Render's private environment settings; never in source or frontend build variables.
 
-The selected Hobby workspace currently has no card on file and unused monthly allowances. Keep it that way for the free-only requirement. Render documents that free services are suspended when bandwidth allowances are exceeded without a payment method; builds are disabled when build minutes are exhausted. Do not add a card or upgrade the instance/workspace to bypass limits. See [Render's free-service limits](https://render.com/docs/free).
+Render documents that free services are suspended when bandwidth allowances are exceeded without a payment method; builds are disabled when build minutes are exhausted. Do not add a card or upgrade the instance/workspace to bypass limits. See [Render's free-service limits](https://render.com/docs/free).
 
 Free web services sleep after 15 minutes without inbound traffic and may take about a minute to wake. While asleep, the backend performs no reconciliation or snapshots, although a resting Gemini order can still fill. On waking, durable intents and active orders are looked up again. The UI must not be presented as continuous account monitoring. This is a portfolio/demo deployment, not an always-on trading service. No artificial keep-alive automation is added.
 
-The deployment source is an isolated branch in the existing private repository, which currently resolves as `BlueChip-archive`. Its privacy and default branch are preserved. Publishing the app and transferring existing database/exchange credentials to Render are a separate final approval step after builds, tests, and service settings are reviewable.
+The service deploys from `main` of the `sogoyalz/BlueChip` repository. Automatic deploys are off, so each release is started by hand in Render.

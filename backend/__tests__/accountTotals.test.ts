@@ -3,7 +3,7 @@
  *
  * `?? 0` used to stand in for a missing price, valuing the holding at nothing
  * and folding that into the total — a figure known to be short, presented as
- * definite. Reachable whenever a balance is in an asset outside the eight
+ * definite. Reachable whenever a balance is in an asset outside the ten
  * curated symbols (the shared sandbox account can hold anything), or before
  * the price cache has warmed.
  */

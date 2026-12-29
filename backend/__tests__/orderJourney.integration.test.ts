@@ -14,6 +14,7 @@ jest.mock("../services/tradingRules", () => ({ getTradingRules: jest.fn(async ()
 import request from "supertest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
+import { connectTestDatabase } from "./support/mongo";
 
 process.env.TOKEN_KEY = "integration-only-key-that-is-long-enough-32ch";
 process.env.ORDER_RATE_MAX = "10000";
@@ -53,7 +54,7 @@ const csrf = (r: request.Test) => r.set("X-Requested-With", "XMLHttpRequest");
 beforeAll(async () => {
   mongod = await MongoMemoryServer.create();
   mongoose.set("sanitizeFilter", true);
-  await mongoose.connect(mongod.getUri());
+  await connectTestDatabase(mongod.getUri());
   await OrdersModel.createIndexes();
 });
 
