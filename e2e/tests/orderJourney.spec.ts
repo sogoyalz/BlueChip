@@ -176,6 +176,27 @@ test.describe("the account menu", () => {
   });
 });
 
+test("the paper-trading notice can't be scrolled out of view on a desktop", async ({ page }) => {
+  await signUp(page);
+  await expect(page.getByText(/not real money/)).toBeInViewport();
+  const excess = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  expect(excess).toBe(0);
+});
+
+test("an error message never covers the navigation", async ({ page }) => {
+  await signUp(page);
+  await page.route("**/api/account", (route) =>
+    route.fulfill({ status: 500, json: { message: "Test failure" }, headers: {
+      "access-control-allow-origin": URLS.dashboard, "access-control-allow-credentials": "true" } }));
+  await page.reload();
+  const toast = page.locator(".Toastify__toast").first();
+  await expect(toast).toBeVisible();
+  // Rest the pointer on it, which holds it open.
+  await toast.hover();
+  await page.getByRole("link", { name: "Funds", exact: true }).click({ timeout: 2_000 });
+  await expect(page).toHaveURL(/\/funds$/);
+});
+
 test.describe("guards hold in a real browser", () => {
   test("the dashboard is not reachable without a session", async ({ page }) => {
     await page.goto(URLS.dashboard);

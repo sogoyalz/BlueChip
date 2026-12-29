@@ -1,7 +1,7 @@
 import type { Types } from "mongoose";
 import type { OrderStatus } from "./OrdersSchema";
 
-export const ORDER_EVENT_KINDS = ["INTENT_RECORDED", "CONFIRMATION_PENDING", "EXCHANGE_OBSERVED", "REJECTED", "LOOKUP_FAILED", "RECHECK_REQUESTED", "MANUAL_REVIEW_REQUIRED"] as const;
+export const ORDER_EVENT_KINDS = ["INTENT_RECORDED", "CONFIRMATION_PENDING", "EXCHANGE_OBSERVED", "REJECTED", "LOOKUP_FAILED", "RECHECK_REQUESTED", "MANUAL_REVIEW_REQUIRED", "CLOSED_BY_OPERATOR"] as const;
 export interface OrderEvent {
   kind: typeof ORDER_EVENT_KINDS[number];
   at: Date;

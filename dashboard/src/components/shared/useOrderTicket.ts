@@ -6,7 +6,7 @@ import GeneralContext from "../GeneralContext";
 import { usePrices } from "../PricesContext";
 import { Account, Order, OrderType, TradeMode } from "../../types";
 import { API_URL } from "../../config";
-import { quoteUsd } from "./format";
+import { quantity, quoteUsd } from "./format";
 
 /**
  * Everything about placing an order, separated from everything about drawing
@@ -118,17 +118,17 @@ export function useOrderTicket(uid: string, initialMode: TradeMode) {
         generalContext.closeTradeWindow();
       } else if (order.status === "FILLED") {
         toast.success(
-          `${isBuy ? "Bought" : "Sold"} ${order.qty} ${base} at ${quoteUsd(order.fillPrice)}`
+          `${isBuy ? "Bought" : "Sold"} ${quantity(order.qty)} ${base} at ${quoteUsd(order.fillPrice)}`
         );
         generalContext.closeTradeWindow();
       } else if (order.status === "PARTIALLY_FILLED" || order.status === "CANCELLED" && (order.filledQty ?? 0) > 0) {
         const filled = order.filledQty ?? order.qty;
         const restIsLive = order.status === "PARTIALLY_FILLED" && (order.type ?? orderType) === "LIMIT";
         if (restIsLive) {
-          toast.info(`Limit ${mode.toLowerCase()}: ${filled} of ${order.qty} ${base} filled at ` +
+          toast.info(`Limit ${mode.toLowerCase()}: ${quantity(filled)} of ${quantity(order.qty)} ${base} filled at ` +
             `${quoteUsd(order.fillPrice)}, the rest resting @ ${quoteUsd(order.limitPrice)}`);
         } else {
-          toast.success(`${isBuy ? "Bought" : "Sold"} ${filled} of ${order.qty} ${base} at ` +
+          toast.success(`${isBuy ? "Bought" : "Sold"} ${quantity(filled)} of ${quantity(order.qty)} ${base} at ` +
             `${quoteUsd(order.fillPrice)} — the rest didn't fill.`);
         }
         generalContext.closeTradeWindow();
@@ -141,9 +141,9 @@ export function useOrderTicket(uid: string, initialMode: TradeMode) {
         const alreadyFilled = order.filledQty ?? 0;
         toast.info(
           alreadyFilled > 0
-            ? `Limit ${mode.toLowerCase()}: ${alreadyFilled} of ${order.qty} ${base} ` +
+            ? `Limit ${mode.toLowerCase()}: ${quantity(alreadyFilled)} of ${quantity(order.qty)} ${base} ` +
               `filled at ${quoteUsd(order.fillPrice)}, the rest resting @ ${quoteUsd(order.limitPrice)}`
-            : `Limit ${mode.toLowerCase()} placed: ${order.qty} ${base} @ ${quoteUsd(order.limitPrice)}`
+            : `Limit ${mode.toLowerCase()} placed: ${quantity(order.qty)} ${base} @ ${quoteUsd(order.limitPrice)}`
         );
         generalContext.closeTradeWindow();
       } else if (order.status === "CANCELLED") {
@@ -155,15 +155,17 @@ export function useOrderTicket(uid: string, initialMode: TradeMode) {
       }
     } catch (err) {
       console.error("Failed to place order:", err);
-      const message = axios.isAxiosError(err)
-        ? err.response?.data?.message
-        : undefined;
+      const answer = axios.isAxiosError(err) ? err.response?.data : undefined;
+      const message = answer?.message;
+      // These two say this attempt is over and nothing is on the exchange. Its
+      // key would only get the same refusal back; anything less certain keeps it.
+      if (answer?.code === "order_refused" || answer?.code === "exchange_unavailable") clientOrderIdRef.current = null;
       // No explanation from the server means the outcome is unknown, not that
       // the order failed: it may already be live.
       toast.error(message ||
         "We couldn't confirm whether this order was placed. Check Orders first. Submitting this same ticket again is safe and won't duplicate it.");
-      // Keep the window open AND keep clientOrderIdRef so a retry reuses the
-      // same key — if the first attempt actually reached the exchange, the
+      // Keep the window open AND otherwise keep clientOrderIdRef so a retry
+      // reuses the same key — if the first attempt actually reached the exchange, the
       // retry dedupes instead of placing a second order.
     } finally {
       submitLock.current = false;

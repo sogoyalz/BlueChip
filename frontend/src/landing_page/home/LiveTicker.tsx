@@ -10,10 +10,17 @@ import { API_URL } from "../../config";
 
 interface TickerEntry {
   price: number;
-  changePct24h: number;
+  changePct24h?: number; // absent until the backend knows it
+  updatedAt?: number;
 }
 
 const POLL_MS = 5000;
+const MAX_PRICE_AGE_MS = 30_000; // same limit as the dashboard
+
+/** The backend keeps answering with its last prices when Gemini is down. */
+const isOld = (prices: Record<string, TickerEntry>, sentAt?: number) =>
+  sentAt !== undefined &&
+  Object.values(prices).some((p) => p.updatedAt !== undefined && sentAt - p.updatedAt > MAX_PRICE_AGE_MS);
 
 const fmtPrice = (n: number) =>
   new Intl.NumberFormat("en-US", {
@@ -40,7 +47,7 @@ function LiveTicker() {
     let cancelled = false;
     const load = () => {
       axios
-        .get<{ prices: Record<string, TickerEntry> }>(`${API_URL}/api/prices`)
+        .get<{ prices: Record<string, TickerEntry>; updatedAt?: number }>(`${API_URL}/api/prices`)
         .then((res) => {
           const next = res.data.prices;
           if (cancelled || Object.keys(next).length === 0) return;
@@ -57,7 +64,7 @@ function LiveTicker() {
           }
 
           setPrices(next);
-          setStale(false);
+          setStale(isOld(next, res.data.updatedAt));
 
           if (Object.keys(moved).length > 0) {
             setFlash(moved);
@@ -94,7 +101,8 @@ function LiveTicker() {
     <div className="container text-center mb-5" data-testid="live-ticker">
       <div className="d-flex justify-content-center gap-3 flex-wrap">
         {Object.entries(prices).map(([symbol, tick]) => {
-          const up = tick.changePct24h >= 0;
+          const change = tick.changePct24h;
+          const up = (change ?? 0) >= 0;
           return (
             <span
               className="panel ticker-pill"
@@ -103,15 +111,15 @@ function LiveTicker() {
             >
               <strong>{symbol.replace(/USD$/, "")}</strong>{" "}
               {fmtPrice(tick.price)}{" "}
-              <span className={up ? "ticker-up" : "ticker-down"}>
+              {change !== undefined && <span className={up ? "ticker-up" : "ticker-down"}>
                 {/* The arrow is decoration — the sign below carries the
                     direction. Math.abs() used to strip it, leaving a fall and
                     a rise of the same size reading identically once the glyph
                     and the colour are gone. */}
                 <span aria-hidden="true">{up ? "▲" : "▼"}</span>
                 {up ? "+" : "-"}
-                {Math.abs(tick.changePct24h).toFixed(2)}%
-              </span>
+                {Math.abs(change).toFixed(2)}%
+              </span>}
             </span>
           );
         })}

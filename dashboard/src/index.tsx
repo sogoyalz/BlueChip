@@ -7,13 +7,14 @@ import "react-toastify/dist/ReactToastify.css";
 import "./index.css";
 import theme from "./theme";
 import Home from "./components/Home";
+import PageBoundary from "./components/PageBoundary";
 
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 root.render(
   <React.StrictMode>
     <ThemeProvider theme={theme}>
       <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "") || "/"}>
-        <Home />
+        <PageBoundary><Home /></PageBoundary>
         {/* bottom-center on narrow screens: top-right spans the full width on a
           phone and covered the page heading and first stat card. */}
       <ToastContainer

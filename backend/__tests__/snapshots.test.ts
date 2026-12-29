@@ -134,6 +134,13 @@ describe("GET /api/portfolio/history", () => {
     expect(res.status).toBe(400);
   });
 
+  test.each(["constructor", "toString", "__proto__"])("rejects the range %s with 400, not a server error", async (range) => {
+    const res = await request(app)
+      .get(`/api/portfolio/history?range=${range}`)
+      .set("Authorization", `Bearer ${token("u1")}`);
+    expect(res.status).toBe(400);
+  });
+
   test("returns ascending shared points and filters by range", async () => {
     // Stored as integer cents; the API converts back to dollars at the edge.
     const snaps = [

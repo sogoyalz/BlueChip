@@ -254,3 +254,28 @@ describe("Orders cancel outcome", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });
+
+describe("Orders that couldn't be loaded", () => {
+  test("a failed request never claims there are no orders", async () => {
+    mockedGet.mockRejectedValue(new Error("down"));
+    render(<Orders />);
+    expect(await screen.findByText(/Couldn't load orders/)).toBeInTheDocument();
+    expect(screen.queryByText(/haven't placed any orders/)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Orders$/);
+  });
+
+  test("a failed filter change doesn't leave the old rows under the new filter", async () => {
+    renderOrders([order({ status: "FILLED", symbol: "ETHUSD" })]);
+    await screen.findByText("ETHUSD");
+    mockedGet.mockRejectedValue(new Error("down"));
+    fireEvent.change(screen.getByLabelText("Order status filter"), { target: { value: "open" } });
+    expect(await screen.findByText(/Couldn't load orders/)).toBeInTheDocument();
+    expect(screen.queryByText("ETHUSD")).not.toBeInTheDocument();
+  });
+
+  test("an empty filter says so, rather than that no order was ever placed", async () => {
+    renderOrders([]);
+    fireEvent.change(await screen.findByLabelText("Order status filter"), { target: { value: "open" } });
+    expect(await screen.findByText("No open orders")).toBeInTheDocument();
+  });
+});

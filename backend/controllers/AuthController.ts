@@ -90,6 +90,10 @@ export const Signup = async (req: Request, res: Response): Promise<void> => {
       res.status(400).json({ success: false, message: "Field too long" });
       return;
     }
+    if (!username.trim()) {
+      res.status(400).json({ success: false, message: "Enter a username" });
+      return;
+    }
     // Minimum only enforced at signup — existing accounts predating the rule
     // must still be able to log in.
     if (password.length < 8) {
@@ -125,7 +129,7 @@ export const Signup = async (req: Request, res: Response): Promise<void> => {
     //    than a generic 500.
     let user;
     try {
-      user = await UserModel.create({ email: normalizedEmail, password, username });
+      user = await UserModel.create({ email: normalizedEmail, password, username: username.trim() });
     } catch (err) {
       if ((err as { code?: number }).code === 11000) {
         res.status(409).json({ success: false, message: "User already exists" });

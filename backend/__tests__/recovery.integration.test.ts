@@ -20,7 +20,7 @@ import { placeOrder } from "../services/orderEngine";
 import { tick } from "../services/orderSync";
 import { getTradingRules } from "../services/tradingRules";
 import { setPrice } from "../services/priceFeed";
-import { placeGeminiOrder, getGeminiOrderByClientId, getGeminiActiveOrders, getGeminiOrderStatus, GeminiUnavailableError } from "../services/geminiPrivate";
+import { placeGeminiOrder, getGeminiOrderByClientId, getGeminiActiveOrders, getGeminiOrderStatus, GeminiHttpError, GeminiOrderNotFoundError, GeminiUnavailableError } from "../services/geminiPrivate";
 
 jest.setTimeout(60_000);
 let mongo: MongoMemoryServer;
@@ -287,4 +287,90 @@ test("lookup failures are safely classified and deduplicated, then clear after r
   const recovered = await OrdersModel.findById(order._id);
   expect(recovered?.lastReconciliationCode).toBeUndefined(); expect(recovered?.reconciliationAttempts).toBe(3);
   expect(recovered?.recentEvents?.at(-1)?.kind).toBe("EXCHANGE_OBSERVED");
+});
+
+// What the exchange said must decide the status the same way wherever it is read.
+test.each([
+  ["a market order the exchange still reports live", { executed_amount: "0", remaining_amount: "0.1", is_live: true, is_cancelled: false }, "OPEN"],
+  ["a cancelled order with nothing left and nothing filled", { executed_amount: "0", remaining_amount: "0", is_live: false, is_cancelled: true }, "CANCELLED"],
+  ["an answer claiming nothing filled and nothing left", { executed_amount: "0", remaining_amount: "0", is_live: false, is_cancelled: false }, "UNKNOWN"],
+])("%s is not closed as something it isn't", async (name, reply, expected) => {
+  (placeGeminiOrder as jest.Mock).mockResolvedValueOnce({ order_id: "x-1", avg_execution_price: "0", ...reply });
+  const type = name.includes("market") ? "MARKET" : "LIMIT";
+  const order = await placeOrder(uid, { symbol: "BTCUSD", side: "BUY", type, qty: 0.1, ...(type === "LIMIT" ? { limitPrice: 40000 } : {}) });
+  expect((await OrdersModel.findById(order._id))?.status).toBe(expected);
+});
+
+describe("closing an order that never reached the exchange", () => {
+  const close = (id: unknown, authorization: string, body: object = { reason: "Exchange outage" }) =>
+    request(app).post(`/api/operations/orders/${id}/close`).set("X-Requested-With", "XMLHttpRequest").set("Authorization", authorization).send(body);
+  const lost = async () => {
+    const fixture = await operatorFixture();
+    await OrdersModel.updateOne({ _id: fixture.order._id }, { $set: { createdAt: new Date(Date.now() - 11 * 60_000), lastReconciliationCode: "not_found" } });
+    (getGeminiOrderByClientId as jest.Mock).mockRejectedValue(new GeminiOrderNotFoundError());
+    return fixture;
+  };
+  const statusOf = async (id: unknown) => (await OrdersModel.findById(id))?.status;
+
+  test("an operator can close it, with the reason and actor recorded and nothing sent", async () => {
+    const { operator, order, auth } = await lost();
+    const details = await request(app).get(`/api/orders/${order._id}/diagnostics`).set("Authorization", auth(operator));
+    expect(details.body.order.canClose).toBe(true);
+    const res = await close(order._id, auth(operator));
+    expect(res.status).toBe(200);
+    const stored = await OrdersModel.findById(order._id);
+    expect(stored?.status).toBe("REJECTED");
+    expect(stored?.recentEvents?.at(-1)).toMatchObject({ kind: "CLOSED_BY_OPERATOR", actorId: operator._id, note: "Exchange outage" });
+    expect(getGeminiOrderByClientId).toHaveBeenCalledWith("recover-me");
+    expect(placeGeminiOrder).not.toHaveBeenCalled();
+    expect((await close(order._id, auth(operator))).status).toBe(409);
+  });
+
+  test("its owner cannot, and isn't offered it", async () => {
+    const { owner, order, auth } = await lost();
+    expect((await close(order._id, auth(owner))).status).toBe(403);
+    expect((await request(app).get(`/api/orders/${order._id}/diagnostics`).set("Authorization", auth(owner))).body.order.canClose).toBe(false);
+    expect(await statusOf(order._id)).toBe("UNKNOWN");
+  });
+
+  test.each([
+    ["the exchange does have it", () => (getGeminiOrderByClientId as jest.Mock).mockResolvedValue(filled()), 409],
+    ["the exchange can't be asked", () => (getGeminiOrderByClientId as jest.Mock).mockRejectedValue(new GeminiHttpError(503, "/v1/order/status")), 503],
+  ])("it stays open when %s", async (_name, arrange, status) => {
+    const { operator, order, auth } = await lost();
+    arrange();
+    expect((await close(order._id, auth(operator))).status).toBe(status);
+    expect(await statusOf(order._id)).toBe("UNKNOWN");
+  });
+
+  test.each([
+    ["too recent", { createdAt: new Date() }],
+    ["never looked up", { lastReconciliationCode: "lookup_failed" }],
+    ["known to the exchange", { geminiOrderId: "77" }],
+    ["already filled", { status: "FILLED" }],
+  ])("refuses an order that is %s", async (_name, change) => {
+    const { operator, order, auth } = await lost();
+    await OrdersModel.updateOne({ _id: order._id }, { $set: change });
+    expect((await close(order._id, auth(operator))).status).toBe(409);
+    expect(getGeminiOrderByClientId).not.toHaveBeenCalled();
+  });
+
+  test("needs a reason", async () => {
+    const { operator, order, auth } = await lost();
+    expect((await close(order._id, auth(operator), {})).status).toBe(400);
+  });
+});
+
+test("a definite refusal is marked as final; an unconfirmed order is not", async () => {
+  const { owner, auth } = await operatorFixture();
+  const send = () => request(app).post("/api/orders").set("X-Requested-With", "XMLHttpRequest").set("Authorization", auth(owner))
+    .send({ symbol: "BTCUSD", side: "BUY", type: "MARKET", qty: "0.1" });
+  (placeGeminiOrder as jest.Mock).mockRejectedValueOnce(new GeminiHttpError(406, "/v1/order/new", "InsufficientFunds"));
+  const refused = await send();
+  expect(refused.status).toBe(502);
+  expect(refused.body.code).toBe("order_refused");
+  (placeGeminiOrder as jest.Mock).mockRejectedValueOnce(new GeminiHttpError(502, "/v1/order/new"));
+  const unconfirmed = await send();
+  expect(unconfirmed.status).toBe(202);
+  expect(unconfirmed.body.order.status).toBe("UNKNOWN");
 });

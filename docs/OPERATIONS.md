@@ -4,7 +4,7 @@
 
 Use Node 22.22.2 or newer; `.nvmrc` records the minimum development runtime. The root package is a command runner, not a replacement for the four application lockfiles. Configure `backend/.env` from its example, run `npm run setup`, then `npm run dev`. Use `npm run setup:browsers` before the first browser run. `npm run check` builds all apps and executes unit, database integration, and browser suites.
 
-Tests use temporary databases. First runs may download mongod and Chromium; a local HTTP listener must be permitted. The browser stack uses only its explicitly enabled loopback exchange stub, including market metadata, and disables external WebSocket market data. It does not place live sandbox or production trades. Keep `MONITORING_WEBHOOK_URL` unset when running failure-injection tests against local fixtures.
+Tests use temporary databases. First runs may download mongod and the browsers; a local HTTP listener must be permitted. The browser stack uses only its explicitly enabled loopback exchange stub, including market metadata, and disables external WebSocket market data. It does not place live sandbox or production trades. Keep `MONITORING_WEBHOOK_URL` unset when running failure-injection tests against local fixtures.
 
 ## Order submission contract
 
@@ -20,7 +20,7 @@ Legacy rows missing both exchange identifiers are marked UNKNOWN with a manual-r
 
 Market freshness is checked after fetching metadata and again after recording the intent. A quote that expires during either wait cannot be submitted. A null exchange response becomes an explicitly UNKNOWN record instead of throwing before validation. Partially filled limit orders retain their resting-remainder message; an IOC's cancelled remainder does not hide the amount that executed.
 
-An intent interrupted before any HTTP write can remain unresolved because “not found” alone does not prove that an earlier request could not still arrive. Such orders require investigation; this release does not provide an automated operator override or infer exactly-once external execution. Check exchange order history/client IDs and logs before taking a corrective action. Do not delete UNKNOWN rows to permit a retry.
+An intent interrupted before any HTTP write can remain unresolved because “not found” alone does not prove that an earlier request could not still arrive. After 10 minutes, if the last lookup found nothing, an operator can close such an order from its details page. The server asks the exchange once more, closes the order only if the answer is again that it doesn't exist, and records the reason and who closed it. Nothing is sent to the exchange. Do not delete UNKNOWN rows to permit a retry.
 
 ## Compatible rollout and database requirements
 
@@ -43,7 +43,7 @@ Zero non-USD balances do not require a market price. Missing, invalid, or stale 
 `GET /api/orders` returns an array of at most 100 owned orders. `status=all|open|pending` and an optional symbol filter narrow the list. `X-Next-Cursor` supplies the next cursor, and `X-Total-Count` describes the whole selected filter. Ordering is `(createdAt DESC,_id DESC)` so tied timestamps do not lose rows. Cursors are not credentials; ownership is always independently enforced.
 
 - `/livez`: process responds.
-- `/readyz`: 200 when MongoDB is connected; 503 otherwise, including while the server is still connecting. Market freshness and WebSocket status are reported as degradation signals, not liveness failures.
+- `/readyz`: 200 when MongoDB is connected; 503 otherwise, including while the server is still connecting. Market freshness and WebSocket status are reported as degradation signals, not liveness failures. So is `exchangeAccount`: `rejected` means the exchange refuses the server's key, so nobody can trade or see a balance until it is replaced. The key is checked at startup and an `exchange.credentials_rejected` alert is raised once.
 - `/healthz`: retained for existing callers.
 
 If MongoDB is unreachable at boot, the process keeps serving the static pages, answers API requests with 503 and retries with backoff of up to 30 seconds. A malformed `MONGO_URL` or rejected credentials still stop it. Atlas pauses idle free clusters; resume a paused one in the Atlas console and the API recovers on its own.

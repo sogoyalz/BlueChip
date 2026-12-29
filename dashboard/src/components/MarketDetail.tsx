@@ -11,7 +11,7 @@ import PnLValue from "./shared/PnLValue";
 import Skeleton from "./shared/Skeleton";
 import { Candle, CandleTimeframe } from "../types";
 import { API_URL } from "../config";
-import { usd } from "./shared/format";
+import { pct, usd } from "./shared/format";
 
 const TIMEFRAMES: { value: CandleTimeframe; label: string }[] = [
   { value: "15m", label: "15m" },
@@ -35,6 +35,7 @@ const MarketDetail = () => {
   const [candles, setCandles] = useState<Candle[]>([]);
   const [loading, setLoading] = useState(true);
   const [chartError, setChartError] = useState(false);
+  const [chartStale, setChartStale] = useState(false);
 
   // Sliced once per candle change rather than on every render: a fresh array
   // here would defeat the memo on CandleChart, since the prop identity is what
@@ -52,14 +53,15 @@ const MarketDetail = () => {
     let cancelled = false;
     setCandles([]);
     setChartError(false);
+    setChartStale(false);
     setLoading(true);
     const load = () => {
     axios
-      .get<{ candles: Candle[] }>(`${API_URL}/api/candles/${pair}`, {
+      .get<{ candles: Candle[]; stale?: boolean }>(`${API_URL}/api/candles/${pair}`, {
         params: { timeframe },
       })
       .then((res) => {
-        if (!cancelled) { setCandles(res.data.candles); setChartError(false); }
+        if (!cancelled) { setCandles(res.data.candles); setChartError(false); setChartStale(res.data.stale === true); }
       })
       .catch((err) => {
         console.error("Failed to load candles:", err);
@@ -103,7 +105,7 @@ const MarketDetail = () => {
               <>
                 {usd(tick.price)}{" "}
                 <PnLValue
-                  text={`${tick.changePct24h >= 0 ? "+" : ""}${tick.changePct24h.toFixed(2)}% (24h)`}
+                  text={tick.changePct24h === undefined ? "—" : `${pct(tick.changePct24h)} (24h)`}
                   showArrow
                 />
               </>
@@ -152,6 +154,9 @@ const MarketDetail = () => {
             <CandleChart candles={visibleCandles} label={info?.base ?? pair} />
           )}
         </div>
+        {candles.length > 0 && (chartError || chartStale) && (
+          <p role="status">This chart is out of date. Retrying automatically.</p>
+        )}
       </div>
 
       <DepthPanel symbol={pair} />

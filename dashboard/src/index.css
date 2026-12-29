@@ -2,6 +2,10 @@
    BlueChip dashboard — design tokens
    ============================================================ */
 :root {
+  /* Banner (26px) plus top bar (58px). Counting only the bar made every page
+     26px too tall, and scrolling that hid the paper-trading notice. */
+  --chrome-height: 84px;
+
   --bg: #0a0a0c; /* page plane */
   --surface: #131316; /* cards / panels */
   --surface-hover: #1c1c21; /* hover / elevated */
@@ -222,6 +226,7 @@ input:focus-visible {
   padding: 5px 16px;
   text-align: center;
   font-size: 0.7rem;
+  line-height: 15px; /* 26px in all: see --chrome-height */
   letter-spacing: 0.02em;
   color: var(--ink-2);
   background: var(--surface);
@@ -485,7 +490,7 @@ input:focus-visible {
    ============================================================ */
 .dashboard-container {
   width: 100%;
-  min-height: calc(100vh - 58px);
+  min-height: calc(100vh - var(--chrome-height));
   display: flex;
   align-items: stretch;
   gap: 0;
@@ -494,7 +499,7 @@ input:focus-visible {
 .content {
   flex: 1;
   min-width: 0;
-  height: calc(100vh - 58px);
+  height: calc(100vh - var(--chrome-height));
   overflow-y: auto;
   padding: 28px 32px 48px;
 }
@@ -560,7 +565,7 @@ input:focus-visible {
   flex-basis: 32%;
   min-width: 300px;
   max-width: 430px;
-  height: calc(100vh - 58px);
+  height: calc(100vh - var(--chrome-height));
   overflow-y: auto;
   background: var(--surface);
   border-right: 1px solid var(--border);
@@ -1512,3 +1517,7 @@ input:focus-visible {
 
 /* Keep notification text readable throughout the entrance animation. */
 .Toastify__toast-container .Toastify__toast-theme--light { color: #222; }
+
+/* Below the banner and top bar. In the corner, an error covered the navigation
+   and account menu, and stayed for as long as the pointer rested on it. */
+.Toastify { --toastify-toast-top: 100px; }

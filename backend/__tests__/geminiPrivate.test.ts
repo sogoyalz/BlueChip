@@ -316,3 +316,37 @@ describe("retry policy", () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("whether the exchange accepts our key", () => {
+  const reply = (status: number, body: object) => ({ ok: status < 400, status, json: async () => body });
+  const load = (fetchMock: jest.Mock) => {
+    global.fetch = fetchMock as unknown as typeof fetch;
+    return require("../services/geminiPrivate") as typeof import("../services/geminiPrivate");
+  };
+
+  test("a refused key is reported once, not once per request, and clears when a request succeeds", async () => {
+    const errors = jest.spyOn(console, "error").mockImplementation(() => {});
+    const mock = jest.fn().mockResolvedValue(reply(400, { reason: "InvalidApiKey" }));
+    const gemini = load(mock);
+    expect(gemini.exchangeAccountStatus()).toBe("unchecked");
+    await expect(gemini.getGeminiActiveOrders()).rejects.toThrow(/credentials/);
+    await expect(gemini.getGeminiActiveOrders()).rejects.toThrow(/credentials/);
+    expect(gemini.exchangeAccountStatus()).toBe("rejected");
+    expect(errors.mock.calls.filter(([line]) => String(line).includes("exchange.credentials_rejected"))).toHaveLength(1);
+    mock.mockResolvedValue(reply(200, []));
+    await gemini.getGeminiActiveOrders();
+    expect(gemini.exchangeAccountStatus()).toBe("ok");
+    errors.mockRestore();
+  });
+
+  test("a refused order says nothing about the key", async () => {
+    const gemini = load(jest.fn().mockResolvedValue(reply(406, { reason: "InsufficientFunds" })));
+    await expect(gemini.getGeminiActiveOrders()).rejects.toThrow();
+    expect(gemini.exchangeAccountStatus()).toBe("unchecked");
+  });
+
+  test("no key at all is its own state", () => {
+    process.env.GEMINI_API_KEY = "";
+    expect(load(jest.fn()).exchangeAccountStatus()).toBe("not_configured");
+  });
+});

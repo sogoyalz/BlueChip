@@ -13,7 +13,7 @@ import {
   clearBalancesCache,
 } from "./geminiPrivate";
 import { snapshotNow } from "./snapshots";
-import { applyObservation, NO_FILL_REASON, RESTING_STATUSES } from "./orderState";
+import { applyObservation, NO_FILL_REASON, RESTING_STATUSES, statusFromExchange } from "./orderState";
 import { exchangeAmount, exchangePrice } from "../util/money";
 import { log } from "../util/logger";
 import { appendOrderEvent } from "../schemas/OrderEvent";
@@ -125,18 +125,7 @@ async function runPass(pass: ReturnType<typeof beginReconciliation>): Promise<vo
         await OrdersModel.updateOne({ _id: order._id }, { $set: { geminiOrderId: String(result.order_id) } });
       }
       const executed = exchangeAmount(result.executed_amount);
-      // remaining stays a raw Number() on purpose: NaN === 0 is false, so an
-      // unparseable remaining can never satisfy the FILLED test below — which is
-      // the safe direction, since FILLED is terminal and never re-reconciled.
-      const remaining = Number(result.remaining_amount);
-
-      const status = order.type === "MARKET" && executed === 0 && !result.is_live ? "REJECTED" : result.is_cancelled
-        ? "CANCELLED"
-        : remaining === 0
-        ? "FILLED"
-        : executed > 0
-        ? "PARTIALLY_FILLED"
-        : "OPEN";
+      const status = statusFromExchange(order.type, result);
 
       // A resting order can also fill *more* without changing status (still
       // PARTIALLY_FILLED, just a larger executed amount). Sync when the status

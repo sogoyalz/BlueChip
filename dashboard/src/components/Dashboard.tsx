@@ -1,9 +1,10 @@
 import React, { Suspense, lazy } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 
 import Funds from "./Funds";
 import Holdings from "./Holdings";
 import Orders from "./Orders";
+import PageBoundary from "./PageBoundary";
 import Summary from "./Summary";
 import WatchList from "./WatchList";
 import Skeleton from "./shared/Skeleton";
@@ -18,6 +19,7 @@ const OrderDiagnostics = lazy(() => import("./OrderDiagnostics"));
 const MarketDetail = lazy(() => import("./MarketDetail"));
 
 const Dashboard = () => {
+  const { pathname } = useLocation();
   return (
     // GeneralContextProvider wraps the whole dashboard (not just the
     // watchlist) so any page — charts, holdings — can open the trade modal.
@@ -33,6 +35,8 @@ const Dashboard = () => {
             keyboard alone. */}
         <main className="content" tabIndex={0}>
           <a className="mobile-market-shortcut" href="#markets">Trade: browse markets ↓</a>
+          {/* Keyed so that moving to another page clears a failure. */}
+          <PageBoundary key={pathname}>
           <Suspense fallback={<Skeleton label="Loading…" />}>
             <Routes>
               <Route path="/" element={<Summary />} />
@@ -44,6 +48,7 @@ const Dashboard = () => {
               <Route path="/market/:symbol" element={<MarketDetail />} />
             </Routes>
           </Suspense>
+          </PageBoundary>
         </main>
       </div>
     </GeneralContextProvider>

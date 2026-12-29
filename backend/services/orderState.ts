@@ -17,7 +17,7 @@
 
 import { trusted } from "mongoose";
 import { OrdersModel } from "../model/OrdersModel";
-import { IOrder, OrderStatus } from "../schemas/OrdersSchema";
+import { IOrder, OrderStatus, OrderType } from "../schemas/OrdersSchema";
 import { HydratedDocument, Types } from "mongoose";
 import { appendOrderEvent } from "../schemas/OrderEvent";
 
@@ -55,6 +55,30 @@ export interface Observation {
   fillPrice?: number;
   reason?: string;
   actorId?: Types.ObjectId | string;
+}
+
+interface ExchangeReply {
+  executed_amount: string;
+  remaining_amount: string;
+  is_live: boolean;
+  is_cancelled: boolean;
+}
+
+/**
+ * The status an exchange reply describes. Placement and reconciliation both use
+ * this: each once had its own copy, and they disagreed. Placement closed a
+ * market order as REJECTED even if the exchange still reported it live, and a
+ * REJECTED order is never looked at again.
+ *
+ * Check the reply with usableExchangeObservation first.
+ */
+export function statusFromExchange(type: OrderType, reply: ExchangeReply): OrderStatus {
+  const executed = Number(reply.executed_amount);
+  const remaining = Number(reply.remaining_amount);
+  if (type === "MARKET" && executed === 0 && !reply.is_live) return "REJECTED";
+  if (executed > 0 && remaining === 0) return "FILLED";
+  if (reply.is_cancelled) return "CANCELLED";
+  return executed > 0 ? "PARTIALLY_FILLED" : "OPEN";
 }
 
 interface StoredState {

@@ -5,6 +5,9 @@
         Referrer-Policy strict-origin-when-cross-origin
         X-Frame-Options DENY
     }
+    # Paths without a file extension are pages. A missing file stays a 404, so a
+    # tab opened before a deploy isn't given HTML when it asks for code.
+    @page not path_regexp \.[^/]+$
     redir /app /app/ 308
     redir /backend /backend/ 308
     handle_path /backend/* {
@@ -14,12 +17,12 @@
     }
     handle_path /app/* {
         root * /srv/dashboard
-        try_files {path} /index.html
+        rewrite @page /index.html
         file_server
     }
     handle {
         root * /srv/landing
-        try_files {path} /index.html
+        rewrite @page /index.html
         file_server
     }
 }

@@ -3,7 +3,7 @@ import React from "react";
 import Menu from "./Menu";
 import PnLValue from "./shared/PnLValue";
 import { usePrices } from "./PricesContext";
-import { price } from "./shared/format";
+import { pct, price } from "./shared/format";
 
 const TickerBlock = ({ symbol, label }: { symbol: string; label: string }) => {
   const { prices } = usePrices();
@@ -15,14 +15,7 @@ const TickerBlock = ({ symbol, label }: { symbol: string; label: string }) => {
         {price(tick?.price)}
       </p>
       <p className="percent">
-        {tick ? (
-          <PnLValue
-            text={`${tick.changePct24h >= 0 ? "+" : ""}${tick.changePct24h.toFixed(2)}%`}
-            showArrow
-          />
-        ) : (
-          <PnLValue text="—" />
-        )}
+        <PnLValue text={pct(tick?.changePct24h)} showArrow />
       </p>
     </div>
   );

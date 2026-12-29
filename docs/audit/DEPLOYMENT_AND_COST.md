@@ -36,6 +36,7 @@ single elected worker first.
 - Warm responses took 117 to 378 ms.
 - Memory was 53 to 67 MB of a 512 MB limit.
 - These checks were made before the audit fixes were deployed on December 29, 2026.
+- They did not cover the exchange account. Its key is refused; see finding 21.
 
 ## Sources
 

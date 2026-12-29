@@ -14,7 +14,7 @@ import {
 
 import { SymbolInfo, TickerPrice } from "../types";
 import { DoughnutChart } from "./DoughnoutChart";
-import { price } from "./shared/format";
+import { pct, price } from "./shared/format";
 
 // Brand ramp: accent reds first, then warm/neutral steps that stay legible on
 // the dark surface; entries beyond the eight slots fold to a muted gray.
@@ -46,7 +46,7 @@ const WatchList = () => {
 
   // Doughnut compares each asset's 24h movement — raw prices would let BTC
   // dwarf every other slice.
-  const movers = visible.filter((s) => prices[s.symbol]);
+  const movers = visible.filter((s) => prices[s.symbol]?.changePct24h !== undefined);
 
   // Chart.js decides whether to repaint by comparing the dataset it was given,
   // so a fresh object every render means a full redraw every render — and this
@@ -122,12 +122,9 @@ const WatchListItem = React.memo(({
   // Three states, not two. With no tick we do not know the direction, and
   // `(undefined ?? 0) < 0` is false — which rendered a green up arrow beside
   // the "—" placeholder, asserting a rise we have no data for.
-  const known =
-    tick !== undefined && Number.isFinite(tick.changePct24h);
-  const isDown = known && tick!.changePct24h < 0;
-  const pct = known
-    ? `${tick!.changePct24h >= 0 ? "+" : ""}${tick!.changePct24h.toFixed(2)}%`
-    : "—";
+  const change = tick?.changePct24h;
+  const known = typeof change === "number" && Number.isFinite(change);
+  const isDown = known && change < 0;
 
   return (
     <li>
@@ -138,7 +135,7 @@ const WatchListItem = React.memo(({
         </div>
         <div className="item-info">
           <span className={known ? `percent ${isDown ? "down" : "up"}` : "percent"}>
-            {pct}
+            {pct(change)}
           </span>
           {known &&
             (isDown ? (

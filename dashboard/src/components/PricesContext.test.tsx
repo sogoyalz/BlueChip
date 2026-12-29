@@ -203,3 +203,16 @@ test.each([[20_000, true], [31_000, false]])("a price %i ms old when sent: fresh
     prices: { AVAXUSD: { price: 10, changePct24h: 0, updatedAt: sent - age, source: "ws" } },
   })).toBe(fresh);
 });
+
+test("the market list is requested again after a failure", async () => {
+  const Count = () => <span data-testid="count">{usePrices().symbols.length}</span>;
+  mockedGet.mockRejectedValueOnce(new Error("blip"));
+  mockedGet.mockResolvedValue({ data: [{ symbol: "BTCUSD", base: "BTC", name: "Bitcoin" }] });
+  const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+  render(<PricesProvider><Count /></PricesProvider>);
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  expect(screen.getByTestId("count")).toHaveTextContent("0");
+  await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+  expect(screen.getByTestId("count")).toHaveTextContent("1");
+  quiet.mockRestore();
+});

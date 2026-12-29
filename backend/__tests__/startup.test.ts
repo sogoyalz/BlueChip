@@ -45,6 +45,7 @@ test("until the database is ready the API answers 503 but stays live", async () 
   const readiness = await request(app).get("/readyz");
   expect(readiness.status).toBe(503);
   expect(readiness.body.ready).toBe(false);
+  expect(["not_configured", "unchecked"]).toContain(readiness.body.exchangeAccount);
   setApiReady(true);
   expect((await request(app).get("/api/symbols")).status).toBe(200);
 });

@@ -64,7 +64,8 @@ export interface Account {
 // One entry in the backend's shared Gemini price cache (GET /api/prices).
 export interface TickerPrice {
   price: number;
-  changePct24h: number;
+  /** Absent until the backend knows it. */
+  changePct24h?: number;
   updatedAt: number;
   source?: "ws" | "rest";
 }

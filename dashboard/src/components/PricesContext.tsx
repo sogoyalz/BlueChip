@@ -76,12 +76,21 @@ export const PricesProvider = ({ children }: { children: React.ReactNode }) => {
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let streamGeneration = 0;
 
-    axios
-      .get<SymbolInfo[]>(`${API_URL}/api/symbols`)
-      .then((res) => {
-        if (!cancelled) setSymbols(res.data);
-      })
-      .catch((err) => console.error("Failed to load symbols:", err));
+    // The list never changes while the page is open, but without it there is no
+    // watchlist at all, so one failed request must not be the last.
+    let symbolsTimer: ReturnType<typeof setTimeout> | undefined;
+    const loadSymbols = () => {
+      axios
+        .get<SymbolInfo[]>(`${API_URL}/api/symbols`)
+        .then((res) => {
+          if (!cancelled) setSymbols(res.data);
+        })
+        .catch((err) => {
+          console.error("Failed to load symbols:", err);
+          if (!cancelled) symbolsTimer = setTimeout(loadSymbols, POLL_MS);
+        });
+    };
+    loadSymbols();
 
     const apply = (payload: PricesPayload) => {
       if (cancelled) return;
@@ -146,6 +155,7 @@ export const PricesProvider = ({ children }: { children: React.ReactNode }) => {
       es?.close();
       if (pollTimer) clearInterval(pollTimer);
       clearInterval(staleTimer);
+      clearTimeout(symbolsTimer);
     };
   }, []);
 

@@ -8,5 +8,7 @@ export function usableExchangeObservation(value: unknown): boolean {
   const id = result.order_id;
   return (typeof id === "string" && id.length > 0 || typeof id === "number" && Number.isSafeInteger(id) && id > 0) &&
     amount(result.executed_amount) && amount(result.remaining_amount) &&
+    // Nothing filled, nothing left and not cancelled describes no real order.
+    (Number(result.executed_amount) > 0 || Number(result.remaining_amount) > 0 || result.is_cancelled === true) &&
     typeof result.is_cancelled === "boolean" && typeof result.is_live === "boolean";
 }

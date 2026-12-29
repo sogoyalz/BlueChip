@@ -251,3 +251,23 @@ test("submits original decimal instructions without floating-point conversion", 
   await act(async () => { await result.current.submit(); });
   expect(orderBody()).toMatchObject({ qty: "0.100000000000000001", limitPrice: "50000.000000000001" });
 });
+
+describe("after an answer that settles the attempt", () => {
+  const twice = async (data: object) => {
+    (axios.isAxiosError as unknown as Mock).mockReturnValue(true);
+    mockedPost.mockRejectedValue({ response: { data } });
+    const { result } = setup();
+    act(() => result.current.setQty("1"));
+    await act(async () => { await result.current.submit(); });
+    await act(async () => { await result.current.submit(); });
+    return orderBody(0).clientOrderId === orderBody(1).clientOrderId;
+  };
+
+  test.each(["order_refused", "exchange_unavailable"])("%s: trying again is a new order", async (code) => {
+    expect(await twice({ code, message: "No" })).toBe(false);
+  });
+
+  test("any other server error keeps the key, because the order may be live", async () => {
+    expect(await twice({ message: "Failed to place order" })).toBe(true);
+  });
+});

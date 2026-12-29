@@ -74,6 +74,11 @@ beforeEach(() => {
 });
 
 describe("POST /signup", () => {
+  test("refuses a username made only of spaces", async () => {
+    const res = await csrfPost("/signup").send({ email: "blank@example.com", username: "   ", password: "long-enough-password" });
+    expect(res.status).toBe(400);
+    expect(mockedUserModel.create).not.toHaveBeenCalled();
+  });
   test.each(["a".repeat(73), "😀".repeat(19)])("rejects passwords beyond bcrypt's byte limit", async password => {
     const res = await csrfPost("/signup").send({ email: "long@example.com", username: "trader", password });
     expect(res.status).toBe(400);

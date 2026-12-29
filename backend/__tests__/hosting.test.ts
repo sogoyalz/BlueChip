@@ -41,3 +41,26 @@ test("an incomplete static bundle fails before the server can accept traffic", (
   fs.unlinkSync(path.join(root, "dashboard", "index.html"));
   expect(() => createHostedApp(express(), root)).toThrow(/build is missing/);
 });
+
+test("a file that isn't there is a 404, never the page with a 200", async () => {
+  // A tab opened before a deploy asks for the previous build's code. Given HTML
+  // with a 200, the browser refuses to run it and caches the wrong answer.
+  const hosted = createHostedApp(express(), root);
+  for (const path of ["/app/assets/MarketDetail-old.js", "/assets/index-old.css", "/media/images/none.png"]) {
+    expect((await request(hosted).get(path)).status).toBe(404);
+  }
+  // Client-side routes still get their page.
+  for (const path of ["/app/market/BTCUSD", "/pricing"]) {
+    expect((await request(hosted).get(path)).status).toBe(200);
+  }
+});
+
+test("pages carry a policy that blocks injected scripts and foreign requests", async () => {
+  const hosted = createHostedApp(express(), root);
+  for (const path of ["/", "/app/orders"]) {
+    const policy = (await request(hosted).get(path)).headers["content-security-policy"];
+    expect(policy).toContain("connect-src 'self'");
+    expect(policy).toContain("object-src 'none'");
+    expect(policy.match(/script-src [^;]*/)?.[0]).not.toMatch(/unsafe|\*/);
+  }
+});

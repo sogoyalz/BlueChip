@@ -13,7 +13,7 @@ import { isSupported } from "../config/symbols";
 import { getPrice, isFresh, DEFAULT_MAX_AGE_MS } from "./priceFeed";
 import { placeGeminiOrder, cancelGeminiOrder, clearBalancesCache, GeminiUnavailableError, GeminiHttpError } from "./geminiPrivate";
 import { snapshotNow } from "./snapshots";
-import { NO_FILL_REASON } from "./orderState";
+import { NO_FILL_REASON, statusFromExchange } from "./orderState";
 import { MAX_NOTIONAL, MAX_QTY, exchangeAmount, exchangePrice, roundUsd } from "../util/money";
 import { IOrder, OrderSide, OrderType } from "../schemas/OrdersSchema";
 import { alert, log } from "../util/logger";
@@ -24,10 +24,9 @@ import { orderEvent, appendOrderEvent } from "../schemas/OrderEvent";
 export const MARKET_IOC_SLIPPAGE = 0.01;
 
 export class OrderError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
+  /** `refused`: the order was recorded and is definitely not on the exchange. */
+  constructor(readonly status: number, message: string, readonly refused = false) {
     super(message);
-    this.status = status;
   }
 }
 
@@ -166,7 +165,7 @@ export async function placeOrder(
     await OrdersModel.updateOne({ _id: order._id, status: "PENDING" }, {
       $set: { status: "REJECTED", reason }, $push: { recentEvents: appendOrderEvent("REJECTED", { status: "REJECTED", note: reason }) },
     });
-    throw new OrderError(503, reason);
+    throw new OrderError(503, reason, true);
   }
   try {
     result = await placeGeminiOrder({ symbol, amount, price: geminiPrice,
@@ -195,7 +194,7 @@ export async function placeOrder(
       alert("orders.confirmation_pending", { orderId: String(order._id), userId: String(userId), err: err as Error });
       return order;
     }
-    throw new OrderError(502, reason);
+    throw new OrderError(502, reason, true);
   }
 
   // An incomplete response is uncertain, never a fabricated rejection/fill.
@@ -208,10 +207,8 @@ export async function placeOrder(
     order.status = "UNKNOWN"; order.reason = "Exchange confirmation pending";
     return order;
   }
-  const executed = Number(result.executed_amount), remaining = Number(result.remaining_amount);
-  const status = type === "MARKET" && executed === 0 ? "REJECTED"
-    : remaining === 0 ? "FILLED" : result.is_cancelled ? "CANCELLED"
-    : executed > 0 ? "PARTIALLY_FILLED" : "OPEN";
+  const executed = Number(result.executed_amount);
+  const status = statusFromExchange(type, result);
   const fields = {
     status, geminiOrderId: String(result.order_id), filledQty: executed,
     fillPrice: executed > 0 ? exchangePrice(result.avg_execution_price) : undefined,

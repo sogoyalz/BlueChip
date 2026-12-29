@@ -95,6 +95,10 @@ jobs:
     # The browser journey needs the backend compiled and both React apps
     # buildable, so it runs after the three unit jobs rather than beside them.
     needs: [backend, dashboard, frontend]
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -121,17 +125,17 @@ jobs:
       # The suite runs the compiled backend, not ts-node.
       - name: Build backend
         run: npm run build --prefix backend
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install the browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
         working-directory: e2e
-      - run: npx playwright test
+      - run: npx playwright test --project ${{ matrix.browser }}
         working-directory: e2e
         env:
           MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.mongodb-binaries
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: e2e/playwright-report/
           retention-days: 7
 
@@ -159,5 +163,6 @@ jobs:
           }
           expect / 200
           expect /app/orders 200
+          expect /app/assets/missing.js 404
           expect /backend/livez 200
           expect /backend/readyz 503

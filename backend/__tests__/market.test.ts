@@ -178,3 +178,38 @@ describe("GET /api/sandbox-quote/:symbol", () => {
     expect(upstream).not.toHaveBeenCalled();
   });
 });
+
+describe("market data limits", () => {
+  test("polling the in-memory order book does not use up the exchange allowance", async () => {
+    mockedFetchCandles.mockResolvedValue([[1, 1, 1, 1, 1, 1]]);
+    for (let i = 0; i < 70; i++) {
+      expect((await request(app).get("/api/book/BTCUSD")).status).toBe(200);
+    }
+    expect((await request(app).get("/api/candles/XRPUSD?timeframe=1day")).status).toBe(200);
+  });
+});
+
+describe("candle fetching", () => {
+  test("simultaneous requests for one chart share a single exchange call", async () => {
+    mockedFetchCandles.mockImplementation(() => new Promise((r) => setTimeout(() => r([[1, 1, 1, 1, 1, 1]]), 50)));
+    const all = await Promise.all(Array.from({ length: 5 }, () => request(app).get("/api/candles/LTCUSD?timeframe=1day")));
+    expect(all.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    expect(mockedFetchCandles).toHaveBeenCalledTimes(1);
+  });
+
+  test("candles served because the exchange failed are marked as old", async () => {
+    const now = jest.spyOn(Date, "now");
+    const start = 1_800_000_000_000;
+    try {
+      now.mockReturnValue(start);
+      mockedFetchCandles.mockResolvedValueOnce([[1, 1, 1, 1, 1, 1]]);
+      const fresh = await request(app).get("/api/candles/LINKUSD?timeframe=1day");
+      expect(fresh.body.stale).toBe(false);
+      now.mockReturnValue(start + 3_600_000);
+      mockedFetchCandles.mockRejectedValueOnce(new Error("down"));
+      const old = await request(app).get("/api/candles/LINKUSD?timeframe=1day");
+      expect(old.status).toBe(200);
+      expect(old.body.stale).toBe(true);
+    } finally { now.mockRestore(); }
+  });
+});
