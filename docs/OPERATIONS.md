@@ -43,10 +43,12 @@ Zero non-USD balances do not require a market price. Missing, invalid, or stale 
 `GET /api/orders` returns an array of at most 100 owned orders. `status=all|open|pending` and an optional symbol filter narrow the list. `X-Next-Cursor` supplies the next cursor, and `X-Total-Count` describes the whole selected filter. Ordering is `(createdAt DESC,_id DESC)` so tied timestamps do not lose rows. Cursors are not credentials; ownership is always independently enforced.
 
 - `/livez`: process responds.
-- `/readyz`: 200 when MongoDB is connected; 503 otherwise. Market freshness and WebSocket status are reported as degradation signals, not liveness failures.
+- `/readyz`: 200 when MongoDB is connected; 503 otherwise, including while the server is still connecting. Market freshness and WebSocket status are reported as degradation signals, not liveness failures.
 - `/healthz`: retained for existing callers.
 
-Render now uses `/readyz` and `npm ci`. Keep one backend instance: nonce generation, rate-limit state, caches, and SSE membership remain in process. Deploy frontends/API under one registrable domain where practical and verify HTTPS cookie behavior in the real target browsers. No live deployment or proxy topology was verified in this change.
+If MongoDB is unreachable at boot, the process keeps serving the static pages, answers API requests with 503 and retries with backoff of up to 30 seconds. A malformed `MONGO_URL` or rejected credentials still stop it. Atlas pauses idle free clusters; resume a paused one in the Atlas console and the API recovers on its own.
+
+Render should use `/backend/livez` as its health check, so a database outage does not take the pages down, and `npm ci`. Keep one backend instance: nonce generation, rate-limit state, caches, and SSE membership remain in process. Deploy frontends/API under one registrable domain where practical and verify HTTPS cookie behavior in the real target browsers. No live deployment or proxy topology was verified in this change.
 
 ## Configuration and safeguards
 
