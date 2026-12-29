@@ -5,7 +5,7 @@
  * visited this route.
  */
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import axios from "axios";
 import { toast } from "react-toastify";
 import type { Mock } from "vitest";
@@ -125,10 +125,24 @@ describe("the market page", () => {
     expect(openTradeWindow).toHaveBeenCalledWith("BTCUSD", "SELL");
   });
 
+  test("a failed refresh keeps the candles already on screen", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderPage();
+      await screen.findByTestId("candles");
+      mockedGet.mockRejectedValue(new Error("upstream down"));
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(toast.error).toHaveBeenCalled();
+      expect(screen.getByTestId("candles")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("a failed candle load tells the user instead of rendering an empty chart", async () => {
     mockedGet.mockRejectedValue(new Error("upstream down"));
     renderPage();
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not load chart data."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not load chart data.", { toastId: "chart" }));
   });
 });
 

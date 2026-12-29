@@ -33,8 +33,12 @@ const isUsablePrice = (n: unknown): n is number =>
 let timer: ReturnType<typeof setInterval> | null = null;
 let polling = false;
 
-export const DEFAULT_POLL_MS = 10_000;
 export const DEFAULT_MAX_AGE_MS = 30_000;
+// Between trades, only this poll confirms that a quiet market's price still
+// stands. It has to fit inside the age limit twice, so that one failed poll
+// doesn't refuse orders and skip snapshots while the feed is healthy.
+// Ten symbols every 12s is 50 of the ~120 requests a minute Gemini allows.
+export const DEFAULT_POLL_MS = 12_000;
 
 export function getPrice(symbol: string): PriceEntry | undefined {
   return cache.get(symbol.toUpperCase());

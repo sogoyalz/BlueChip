@@ -63,7 +63,7 @@ const MarketDetail = () => {
       })
       .catch((err) => {
         console.error("Failed to load candles:", err);
-        if (!cancelled) { setChartError(true); toast.error("Could not load chart data."); }
+        if (!cancelled) { setChartError(true); toast.error("Could not load chart data.", { toastId: "chart" }); }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -148,7 +148,7 @@ const MarketDetail = () => {
         <div className="chart-body candle-body">
           {loading ? (
             <Skeleton label="Loading chart…" />
-          ) : chartError ? <p role="status">Chart data unavailable. Retrying automatically.</p> : (
+          ) : chartError && candles.length === 0 ? <p role="status">Chart data unavailable. Retrying automatically.</p> : (
             <CandleChart candles={visibleCandles} label={info?.base ?? pair} />
           )}
         </div>

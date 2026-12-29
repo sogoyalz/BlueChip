@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Response, Router } from "express";
 import { Types, trusted } from "mongoose";
 import { OrdersModel } from "../model/OrdersModel";
 import { verifyToken } from "../middlewares/AuthMiddleware";
@@ -25,6 +25,24 @@ function orderSummary(order: IOrder & { _id?: unknown }) {
   };
 }
 
+/** Failures with a definite meaning. Returns false for anything unexpected. */
+function respondKnownFailure(res: Response, err: unknown): boolean {
+  if (err instanceof OrderError) {
+    res.status(err.status).json({ message: err.message });
+    return true;
+  }
+  // Same distinction as the account routes: an unconfigured or rejected key is
+  // a setup problem, and a generic failure would hide that nothing was attempted.
+  if (err instanceof GeminiUnavailableError) {
+    log.warn("orders.exchange_unavailable", { reason: err.reason });
+    res.status(503).json({
+      code: "exchange_unavailable",
+      message: "Trading is unavailable: this server's exchange connection is not set up.",
+    });
+    return true;
+  }
+  return false;
+}
 
 // Place an order. 201 = accepted (check order.status: a MARKET order can
 // still come back REJECTED, e.g. insufficient funds — that's an order
@@ -34,21 +52,7 @@ router.post("/api/orders", verifyToken, orderLimiter, async (req, res) => {
     const order = await placeOrder(req.user!._id, req.body);
     res.status(order.status === "PENDING" || order.status === "UNKNOWN" ? 202 : 201).json({ order: orderSummary(order) });
   } catch (err) {
-    if (err instanceof OrderError) {
-      res.status(err.status).json({ message: err.message });
-      return;
-    }
-    // Same distinction as the account routes: an unconfigured or rejected key
-    // is a setup problem, and telling the user "failed to place order" hides
-    // that the order was never attempted.
-    if (err instanceof GeminiUnavailableError) {
-      log.warn("orders.exchange_unavailable", { reason: err.reason });
-      res.status(503).json({
-        code: "exchange_unavailable",
-        message: "Trading is unavailable: this server's exchange connection is not set up.",
-      });
-      return;
-    }
+    if (respondKnownFailure(res, err)) return;
     log.error("orders.place_failed", {
       userId: String(req.user?._id),
       symbol: req.body?.symbol,
@@ -157,6 +161,7 @@ router.post("/api/orders/:id/cancel", verifyToken, orderLimiter, async (req, res
     const current = updated ?? (await OrdersModel.findById(order._id));
     res.json({ order: current ? orderSummary(current) : null });
   } catch (err) {
+    if (respondKnownFailure(res, err)) return;
     log.error("orders.cancel_failed", {
       userId: String(req.user?._id),
       orderId: String(req.params.id),

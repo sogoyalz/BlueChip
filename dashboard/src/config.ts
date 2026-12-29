@@ -23,3 +23,11 @@ export const LOGIN_URL =
 if (axios.defaults?.headers?.common) {
   axios.defaults.headers.common["X-Requested-With"] = "XMLHttpRequest";
 }
+
+// The session can end while the dashboard is open: it expires, or the user
+// logs out in another tab. Every request then answers 401, and without this
+// the page keeps showing the old account behind a stream of error toasts.
+axios.interceptors?.response.use(undefined, (error) => {
+  if (error?.response?.status === 401) window.location.href = LOGIN_URL;
+  return Promise.reject(error);
+});

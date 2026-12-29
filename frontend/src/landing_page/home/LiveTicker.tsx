@@ -31,6 +31,7 @@ function LiveTicker() {
   const [prices, setPrices] = useState<Record<string, TickerEntry> | null>(
     null
   );
+  const [stale, setStale] = useState(false);
   const [flash, setFlash] = useState<Record<string, FlashDir>>({});
   const prevPrices = useRef<Record<string, number>>({});
   const flashTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -56,6 +57,7 @@ function LiveTicker() {
           }
 
           setPrices(next);
+          setStale(false);
 
           if (Object.keys(moved).length > 0) {
             setFlash(moved);
@@ -72,7 +74,8 @@ function LiveTicker() {
           }
         })
         .catch(() => {
-          // keep the last good data (or stay hidden) — never look broken
+          // Keep the last good data (or stay hidden), but stop calling it live.
+          if (!cancelled) setStale(true);
         });
     };
     load();
@@ -114,7 +117,7 @@ function LiveTicker() {
         })}
       </div>
       <p className="fine-print mt-3 mb-0">
-        Live prices · Gemini market data · crypto never closes
+        {stale ? "Last known prices" : "Live prices"} · Gemini market data · crypto never closes
       </p>
     </div>
   );

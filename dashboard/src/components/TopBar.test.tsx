@@ -99,3 +99,16 @@ describe("landmarks", () => {
     expect(screen.getByRole("note")).toHaveTextContent(/not real money/i);
   });
 });
+
+describe("the small-screen delay notice", () => {
+  test("appears with frozen prices, and not while live or before any price", () => {
+    const { unmount } = renderBar({ BTCUSD: tick(100, 1) }, true);
+    expect(screen.getByRole("status")).toHaveTextContent(/delayed/i);
+    unmount();
+    const live = renderBar({ BTCUSD: tick(100, 1) }, false);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    live.unmount();
+    renderBar({}, true);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});

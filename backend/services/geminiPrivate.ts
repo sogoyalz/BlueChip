@@ -70,9 +70,17 @@ const CREDENTIAL_REASONS =
   /^(Invalid(Apikey|Signature|Nonce)|Missing(Apikey|Payload|Signature)Header|AuthenticationError)$/i;
 
 export class GeminiUnavailableError extends Error {
-  constructor(readonly reason: "not_configured" | "rejected", message: string) {
+  constructor(readonly reason: "not_configured" | "rejected", message: string, readonly exchangeReason?: string) {
     super(message);
     this.name = "GeminiUnavailableError";
+  }
+}
+
+/** The exchange answered, and it has no order under this client ID. */
+export class GeminiOrderNotFoundError extends Error {
+  constructor() {
+    super("Client-ID lookup did not identify a unique order: none found");
+    this.name = "GeminiOrderNotFoundError";
   }
 }
 
@@ -129,7 +137,8 @@ async function signedPost<T>(
     if (res.status === 401 || res.status === 403 || CREDENTIAL_REASONS.test(reason)) {
       throw new GeminiUnavailableError(
         "rejected",
-        `Gemini rejected our credentials on ${path} (${res.status}${reason ? ` ${reason}` : ""})`
+        `Gemini rejected our credentials on ${path} (${res.status}${reason ? ` ${reason}` : ""})`,
+        reason
       );
     }
     throw new GeminiHttpError(res.status, path, /^[A-Za-z0-9_]{1,64}$/.test(reason) ? reason : undefined);
@@ -138,6 +147,9 @@ async function signedPost<T>(
 }
 
 const RETRY_DELAY_MS = 250;
+// Requests are signed in order but travel on separate connections, so a later
+// nonce can arrive first and make the exchange refuse the earlier one.
+const MAX_NONCE_RETRIES = 3;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -150,6 +162,10 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * blip currently surfaces to the user as a 500 for no good reason.
  *
  * Each attempt re-signs from scratch, because the nonce cannot be reused.
+ *
+ * InvalidNonce is the one refusal repeated for every call, writes included. The
+ * exchange rejects it while authenticating, before looking at the order, so
+ * nothing was placed and a fresh nonce cannot duplicate anything.
  *
  * A timeout is NOT retried, even on a read. /v1/balances backs /api/account
  * and /api/holdings and coalesces concurrent callers onto one request, so a
@@ -164,6 +180,7 @@ async function geminiPrivatePost<T>(
   { retries = 0 }: { retries?: number } = {}
 ): Promise<T> {
   let lastErr: unknown;
+  let nonceRetries = 0;
   for (let attempt = 0; ; attempt++) {
     try {
       return await signedPost<T>(path, params);
@@ -172,7 +189,12 @@ async function geminiPrivatePost<T>(
       // Absent or rejected credentials will not be different in 250ms, and a
       // 4xx is a decision rather than a blip. Repeating either changes nothing
       // and burns a nonce.
-      if (err instanceof GeminiUnavailableError) throw err;
+      if (err instanceof GeminiUnavailableError) {
+        if (err.exchangeReason !== "InvalidNonce" || nonceRetries >= MAX_NONCE_RETRIES) throw err;
+        nonceRetries += 1;
+        attempt -= 1; // does not use up the caller's own retries
+        continue;
+      }
       const status = err instanceof GeminiHttpError ? err.status : undefined;
       if (status !== undefined && status < 500) throw err;
       // See above: a retry must be cheap, and a second timeout is not.
@@ -240,6 +262,7 @@ export async function getGeminiOrderByClientId(clientOrderId: string): Promise<G
   const response = await geminiPrivatePost<GeminiOrderResponse | GeminiOrderResponse[]>(
     "/v1/order/status", { client_order_id: clientOrderId }, { retries: 1 });
   if (!Array.isArray(response)) return response;
+  if (response.length === 0) throw new GeminiOrderNotFoundError();
   const matches = response.filter(order => order && order.client_order_id === clientOrderId);
   if (matches.length !== 1) throw new Error("Client-ID lookup did not identify a unique order");
   return matches[0];

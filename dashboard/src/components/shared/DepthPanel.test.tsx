@@ -26,6 +26,34 @@ describe("DepthPanel", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(/delayed/i);
     expect(screen.queryByText("50,000.00")).not.toBeInTheDocument();
   });
+  test.each([-3_600_000, 3_600_000])("a browser clock %i ms off does not make a live book look delayed", async (skew) => {
+    const server = Date.now() + skew;
+    mockedGet.mockResolvedValue(book({ updatedAt: server - 1_000, sentAt: server }));
+    render(<DepthPanel symbol="BTCUSD" />);
+    expect(await screen.findByText("50,000.00")).toBeInTheDocument();
+  });
+
+  test("a skewed clock does not hide a genuinely old book either", async () => {
+    const server = Date.now() + 3_600_000;
+    mockedGet.mockResolvedValue(book({ updatedAt: server - 60_000, sentAt: server }));
+    render(<DepthPanel symbol="BTCUSD" />);
+    expect(await screen.findByRole("status")).toHaveTextContent(/delayed/i);
+  });
+
+  test("neighbouring levels of a sub-cent market stay distinguishable", async () => {
+    mockedGet.mockResolvedValue(book({ bids: [[0.04758, 1], [0.04757, 1]], asks: [[0.04761, 1]] }));
+    render(<DepthPanel symbol="DOGEUSD" />);
+    expect(await screen.findByText("0.04758")).toBeInTheDocument();
+    expect(screen.getByText("0.04757")).toBeInTheDocument();
+    expect(screen.getByText(/Spread 0\.00003/)).toBeInTheDocument();
+  });
+
+  test("known book: best 99/101 gives spread 2", async () => {
+    mockedGet.mockResolvedValue(book({ bids: [[99, 3], [98, 5], [97, 4]], asks: [[101, 2], [102, 6], [103, 7]] }));
+    render(<DepthPanel symbol="BTCUSD" />);
+    expect(await screen.findByText(/Spread 2\.00/)).toBeInTheDocument();
+  });
+
   test("renders nothing until the book has levels", async () => {
     mockedGet.mockResolvedValue(book({ bids: [], asks: [] }));
     const { container } = render(<DepthPanel symbol="BTCUSD" />);

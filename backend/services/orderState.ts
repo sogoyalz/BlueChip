@@ -39,6 +39,15 @@ export const TERMINAL_STATUSES = new Set<OrderStatus>([
  */
 export const RESTING_STATUSES: OrderStatus[] = ["OPEN", "PARTIALLY_FILLED"];
 
+/**
+ * Why a market order can end with no fill. Displayed prices come from Gemini's
+ * live market but orders execute on its sandbox, whose thin book can sit far
+ * away from them, so "try again" is not useful advice on its own.
+ */
+export const NO_FILL_REASON =
+  "No fill: the sandbox exchange had no price within 1% of the live price shown. " +
+  "Sandbox prices can differ from the live market. A limit order lets you set your own price.";
+
 /** What the exchange told us about an order, at some moment. */
 export interface Observation {
   status: OrderStatus;

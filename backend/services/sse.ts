@@ -48,17 +48,22 @@ function pricesFrame(): string {
   });
 }
 
+/** Whether another stream from this IP would be accepted. */
+export function hasCapacity(ip = "unknown"): boolean {
+  return (perIp.get(ip) ?? 0) < MAX_STREAMS_PER_IP && clients.size < MAX_STREAMS;
+}
+
 /**
  * Register a new stream and send it an immediate snapshot. `ip` is used to cap
  * concurrent streams per client. Returns false (and does not register) when the
- * IP is already at MAX_STREAMS_PER_IP, so the caller can 429 the request.
+ * IP is already at MAX_STREAMS_PER_IP, or when that first write fails (the
+ * response is then already ended, so the caller must not write to it).
  */
 export function addClient(res: Response, ip = "unknown"): boolean {
-  const current = perIp.get(ip) ?? 0;
-  if (current >= MAX_STREAMS_PER_IP || clients.size >= MAX_STREAMS) return false;
+  if (!hasCapacity(ip)) return false;
 
   clients.add(res);
-  perIp.set(ip, current + 1);
+  perIp.set(ip, (perIp.get(ip) ?? 0) + 1);
   // Remember the IP on the response so removeClient can decrement the right one.
   (res as Response & { _sseIp?: string })._sseIp = ip;
   return writeFrame(res, pricesFrame());

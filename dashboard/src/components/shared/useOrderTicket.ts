@@ -158,7 +158,10 @@ export function useOrderTicket(uid: string, initialMode: TradeMode) {
       const message = axios.isAxiosError(err)
         ? err.response?.data?.message
         : undefined;
-      toast.error(message || "Failed to place order. Please try again.");
+      // No explanation from the server means the outcome is unknown, not that
+      // the order failed: it may already be live.
+      toast.error(message ||
+        "We couldn't confirm whether this order was placed. Check Orders first. Submitting this same ticket again is safe and won't duplicate it.");
       // Keep the window open AND keep clientOrderIdRef so a retry reuses the
       // same key — if the first attempt actually reached the exchange, the
       // retry dedupes instead of placing a second order.

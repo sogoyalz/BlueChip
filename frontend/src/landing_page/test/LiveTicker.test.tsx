@@ -37,6 +37,20 @@ describe('LiveTicker Component', () => {
         expect(screen.getByText(/-1\.20%/)).toBeInTheDocument();
     });
 
+    test("stops calling prices live once the backend stops answering", async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        try {
+            mockedGet.mockResolvedValueOnce({ data: { prices: { BTCUSD: { price: 100, changePct24h: 1 } } } });
+            mockedGet.mockRejectedValue(new Error("down"));
+            render(<LiveTicker />);
+            expect(await screen.findByText(/^Live prices/)).toBeInTheDocument();
+            await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+            expect(screen.getByText(/Last known prices/)).toBeInTheDocument();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     test("the direction is in the text, not only the arrow and the colour", async () => {
         // Math.abs() stripped the sign, so a 2.40% fall and a 2.40% rise
         // rendered the same digits — the difference lived entirely in a ▲/▼

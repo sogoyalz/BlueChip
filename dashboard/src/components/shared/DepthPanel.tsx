@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 
 import { API_URL } from "../../config";
-import { num, price as fmtPrice } from "./format";
+import { num } from "./format";
 
 // Top-of-book depth (bids/asks) streamed from Gemini's l2 feed via the
 // backend. Renders nothing until the book has data, so a cold backend or
@@ -14,12 +14,19 @@ interface BookResponse {
   symbol: string;
   bids: Level[];
   asks: Level[];
-  updatedAt: number;
+  updatedAt: number; // server clock, when the book last changed
+  sentAt?: number; // server clock, when this reply was built
 }
 
 const POLL_MS = 2500;
 
+const STALE_AFTER_MS = 30_000;
+
 const fmtQty = (n: number) => num(n, 4);
+
+/** Decimals needed to tell these prices apart: at least 2, at most 8. */
+const decimalsFor = (prices: number[]) =>
+  Math.max(2, ...prices.map((p) => (p.toFixed(8).split(".")[1] ?? "").replace(/0+$/, "").length));
 
 /**
  * One side of the book.
@@ -33,10 +40,12 @@ const Side = ({
   levels,
   kind,
   maxQty,
+  decimals,
 }: {
   levels: Level[];
   kind: "bid" | "ask";
   maxQty: number;
+  decimals: number;
 }) => (
   <div className="depth-side">
     <div className="depth-row depth-head">
@@ -52,7 +61,7 @@ const Side = ({
           aria-hidden="true"
         />
         <span className={kind === "bid" ? "depth-price up" : "depth-price down"}>
-          {fmtPrice(price)}
+          {num(price, decimals)}
         </span>
         <span className="depth-qty">{fmtQty(qty)}</span>
       </div>
@@ -62,6 +71,10 @@ const Side = ({
 
 const DepthPanel = ({ symbol }: { symbol: string }) => {
   const [book, setBook] = useState<BookResponse | null>(null);
+  // This browser's clock when the book as received would have been brand new.
+  // Its age on arrival comes from the server's two timestamps, so a computer
+  // whose clock is wrong doesn't see a live book reported as delayed.
+  const [freshAsOf, setFreshAsOf] = useState(0);
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -72,7 +85,11 @@ const DepthPanel = ({ symbol }: { symbol: string }) => {
       axios
         .get<BookResponse>(`${API_URL}/api/book/${symbol}`)
         .then((res) => {
-          if (!cancelled) setBook(res.data);
+          if (cancelled) return;
+          const { updatedAt, sentAt = Date.now() } = res.data;
+          setBook(res.data);
+          setFreshAsOf(updatedAt ? Date.now() - (sentAt - updatedAt) : 0);
+          setNow(Date.now());
         })
         .catch(() => {
           // keep last book; panel stays hidden if we never got one
@@ -87,7 +104,7 @@ const DepthPanel = ({ symbol }: { symbol: string }) => {
   }, [symbol]);
 
   if (!book || (book.bids.length === 0 && book.asks.length === 0)) return null;
-  if (!book.updatedAt || now - book.updatedAt > 30_000) {
+  if (!freshAsOf || now - freshAsOf > STALE_AFTER_MS) {
     return <p role="status">Order book delayed. Waiting for fresh exchange data.</p>;
   }
 
@@ -95,6 +112,8 @@ const DepthPanel = ({ symbol }: { symbol: string }) => {
   const bestAsk = book.asks[0]?.[0];
   const spread =
     bestBid !== undefined && bestAsk !== undefined ? bestAsk - bestBid : null;
+
+  const decimals = decimalsFor([...book.bids, ...book.asks].map(([p]) => p));
 
   // Bar widths are relative to the largest resting qty on screen.
   const maxQty = Math.max(
@@ -109,18 +128,18 @@ const DepthPanel = ({ symbol }: { symbol: string }) => {
         <p className="chart-label">Order book · live from Gemini</p>
         {spread !== null && (
           <p className="chart-label">
-            Spread {fmtPrice(spread)}
+            Spread {num(spread, decimals)}
           </p>
         )}
       </div>
       <div className="depth-grid">
         <div>
           <p className="depth-side-label up">Bids</p>
-          <Side levels={book.bids} kind="bid" maxQty={maxQty} />
+          <Side levels={book.bids} kind="bid" maxQty={maxQty} decimals={decimals} />
         </div>
         <div>
           <p className="depth-side-label down">Asks</p>
-          <Side levels={book.asks} kind="ask" maxQty={maxQty} />
+          <Side levels={book.asks} kind="ask" maxQty={maxQty} decimals={decimals} />
         </div>
       </div>
     </div>

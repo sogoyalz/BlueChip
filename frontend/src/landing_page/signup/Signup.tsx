@@ -53,8 +53,8 @@ function Signup() {
             Trade crypto for real, <span className="accent">risk nothing.</span>
           </h1>
           <p className="auth-blurb">
-            Your orders place for real on Gemini's sandbox exchange at live
-            market prices. The mechanics are real — the money never is.
+            Your orders place for real on Gemini's sandbox exchange, next to
+            live market data. The mechanics are real — the money never is.
           </p>
           <ul className="auth-points">
             <li>
@@ -63,7 +63,7 @@ function Signup() {
             </li>
             <li>
               <span className="tick">✓</span>
-              Real market &amp; limit orders with honest fills and P&amp;L
+              Real market &amp; limit orders, tracked to their final fill
             </li>
             <li>
               <span className="tick">✓</span>

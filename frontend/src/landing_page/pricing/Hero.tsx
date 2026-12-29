@@ -10,7 +10,7 @@ function Hero() {
         </h1>
         <p className="section-lede mx-auto">
           No commissions, no subscriptions, no deposits — every account
-          trades on a shared Gemini sandbox balance at live market prices
+          trades on a shared Gemini sandbox balance, next to live market data
         </p>
       </div>
       <div className="section">
@@ -40,8 +40,8 @@ function Hero() {
               <h2 className="fs-4 mb-3">What IS real</h2>
               <p className="text-muted mb-0">
                 Live Gemini market data, real order mechanics, real
-                volatility, and honest P&amp;L. The market you practice
-                against is the actual market.
+                volatility. Orders fill on Gemini's sandbox order book, so
+                fill prices can differ from the live market.
               </p>
             </div>
           </div>

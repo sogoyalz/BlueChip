@@ -2,7 +2,7 @@ import React from "react";
 import { render, screen, act } from "@testing-library/react";
 import axios from "axios";
 
-import { PricesProvider, usePrices } from "./PricesContext";
+import { isPayloadFresh, PricesProvider, usePrices } from "./PricesContext";
 import type { Mock } from "vitest";
 
 vi.mock("axios", () => ({
@@ -194,4 +194,12 @@ describe("PricesContext staleness", () => {
 
     expect(screen.getByTestId("stale")).toHaveTextContent("false");
   });
+});
+
+test.each([[20_000, true], [31_000, false]])("a price %i ms old when sent: fresh is %s", (age, fresh) => {
+  const sent = 1_700_000_000_000;
+  expect(isPayloadFresh({
+    updatedAt: sent,
+    prices: { AVAXUSD: { price: 10, changePct24h: 0, updatedAt: sent - age, source: "ws" } },
+  })).toBe(fresh);
 });
