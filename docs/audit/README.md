@@ -16,8 +16,7 @@ order history work. See finding 21.
 
 **Not verified:** no order was sent to the real Gemini sandbox during this audit.
 Order results come from a local exchange simulator through the real signed client.
-Firefox, physical
-phones and long browser sessions were not tested.
+Physical phones and long browser sessions were not tested.
 
 **Second pass:** the whole project was reviewed again on December 29, 2026, after
 the first fixes went live. It found 19 more problems. 18 are fixed; the live
@@ -25,7 +24,9 @@ key is the other.
 
 **After the audit:** password recovery by one-time code, password change, CSV
 export of orders, saved watchlists, a linter, and a 27% smaller first load of the dashboard's code
-(222 to 163 kB compressed). Scores below predate these.
+(222 to 163 kB compressed). The browser tests now also pass in Firefox and WebKit on
+GitHub, and the flagged test packages are updated. Outdated reasons in the scorecard were
+corrected, but the scores and page speeds are from the audit and were not redone.
 
 ## Tests
 
@@ -36,12 +37,13 @@ export of orders, saved watchlists, a linter, and a 27% smaller first load of th
 | Landing site | 39 | 39 | 0 |
 | Browser journeys, Chromium | 41 | 41 | 0 |
 | Browser journeys, WebKit | 41 | 41 | 0 |
+| Browser journeys, Firefox (on GitHub, before the test package update) | 41 | 41 | 0 |
 | Production image over HTTPS | 2 | 2 | 0 |
 | Backup and restore rehearsal | 1 | 1 | 0 |
 | Layout, 2 browsers (first pass) | 288 | 288 | 0 |
 
-No tests were skipped. The audited version also passed from a clean clone. Firefox could
-not be started on the test machine; it is set to run on CI.
+No tests were skipped. The audited version also passed from a clean clone. Firefox
+cannot start on the test machine, so it runs on GitHub only.
 
 ## Features
 
@@ -76,7 +78,7 @@ Scores are judgements based on the evidence, out of 100.
 | Backend | 88 | Some state lives only in memory |
 | Landing site | 84 | 2.9s to main content on slow phones |
 | Dashboard | 84 | 4.1s on slow phones |
-| Authentication | 80 | No password reset or email verification |
+| Authentication | 80 | No reset by email; addresses are not verified |
 | Gemini integration | 70 | The live key is refused |
 | Order execution | 80 | Market orders often cannot fill |
 | Idempotency | 95 | Not rechecked against the real sandbox |
@@ -92,12 +94,12 @@ Scores are judgements based on the evidence, out of 100.
 | Performance | 82 | Large first load on slow networks |
 | Reliability | 68 | A refused key went unnoticed for days; no alert delivery |
 | Privacy and defensive controls | 88 | Inline styles are still allowed |
-| Automated testing | 94 | Firefox untested |
-| CI/CD | 88 | WebKit job has not run on GitHub yet |
+| Automated testing | 94 | No physical devices; nothing run against the real sandbox |
+| CI/CD | 88 | Deploys are started by hand; no image scanning |
 | Render deployment | 60 | Trading is down; 17s cold start |
 | AWS readiness | 60 | Container is ready; nothing is provisioned |
 | Documentation | 88 | The project guide was only partly rechecked |
-| Maintainability | 86 | No linter |
+| Maintainability | 86 | Two test packages are pinned until Jest updates |
 | Sandbox production readiness | 60 | Needs a working key and alerts |
 | Internship portfolio value | 92 | Fix the live key before showing it |
 
@@ -109,7 +111,8 @@ Scores are judgements based on the evidence, out of 100.
 3. **Docker reliable?** Yes, in every failure tried.
 4. **MongoDB preserves everything?** Orders are saved before they are sent, and a
    test restore matched. The production backup was not tested.
-5. **Authentication reliable?** Yes, without password recovery.
+5. **Authentication reliable?** Yes. Passwords are recovered with a saved code, not by
+   email.
 6. **Website works?** Yes.
 7. **Dashboard works?** Yes, but on the live site balances and orders fail.
 8. **Live data reliable?** Yes. The false delay warnings are fixed here.
@@ -152,4 +155,4 @@ Scores are judgements based on the evidence, out of 100.
 7. Reduce the dashboard's first load. Done in part.
 8. Add a linter. Done.
 9. Test on a physical phone.
-10. Test in Firefox.
+10. Test in Firefox. Done on GitHub.

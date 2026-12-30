@@ -43,5 +43,9 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.7.3",
     "ws": "^8.21.0"
+  },
+  "overrides": {
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.30"
   }
 }

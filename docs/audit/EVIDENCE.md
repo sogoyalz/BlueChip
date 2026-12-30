@@ -90,8 +90,8 @@ Run against the image with the fixes and updated dependencies.
 
 12 pages at 12 sizes from 320×568 to 2560×1440: no layout problems in Chromium or
 WebKit after the fixes. Accessibility scans found no violations in either.
-Firefox could not be started on the test machine and is untested. No physical
-phone was used.
+Firefox could not be started on the test machine, so these layouts were not checked in
+it. The 41 browser journeys do pass in Firefox on GitHub. No physical phone was used.
 
 ## Second pass
 
