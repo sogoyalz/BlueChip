@@ -38,7 +38,10 @@ const scan = async (page: Page) => {
       document
         .getAnimations()
         .some((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity);
-    for (let quiet = 0, tries = 0; quiet < 6 && tries < 60; tries++) {
+    // Give a slow machine time, but never scan mid-fade: that reports false contrast.
+    const deadline = performance.now() + 20_000;
+    for (let quiet = 0; quiet < 6; ) {
+      if (performance.now() > deadline) throw new Error("The page was still fading after 20 seconds");
       quiet = fading() ? 0 : quiet + 1;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
