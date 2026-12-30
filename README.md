@@ -33,6 +33,7 @@ Placing a limit order and watching the sandbox matching engine fill it:
 - **Live order book depth** — real bids and asks maintained from Gemini's l2 feed, top-of-book with spread on every market page
 - **Real order execution** — market orders place as immediate-or-cancel limit orders crossed through Gemini's sandbox book; limit orders rest as real resting orders on the exchange. HMAC-SHA384-signed private API calls, a background sync loop reconciles local order status against Gemini's
 - **One shared sandbox account** — every signed-in user trades against the same Gemini sandbox account; balances and holdings are shared; local orders are scoped to their owner
+- **Saved watchlist** — star the coins you follow and show only those; saved to your account, so it is there on every device
 - **Portfolio history** — periodic + per-fill snapshots of the shared account's value power a real performance chart
 - **Authentication** — signup & login with bcrypt-hashed passwords and JWT, gating who can place orders
 - **Public-ready hardening** — rate limiting (auth, orders, global), body-size caps, `/healthz`, always-visible sandbox disclaimer
@@ -205,6 +206,8 @@ Base URL: `http://localhost:3002`
 | `POST` | `/api/orders` | ✅ | Place a MARKET or LIMIT order (real Gemini sandbox order) |
 | `GET` | `/api/orders` | ✅ | Your orders (`?status=open` for resting) |
 | `GET` | `/api/orders/export.csv` | ✅ | Your orders as a spreadsheet file, newest 10,000 |
+| `GET` | `/api/watchlist` | ✅ | The markets you starred |
+| `PUT` / `DELETE` | `/api/watchlist/:symbol` | ✅ | Star or unstar one market |
 | `POST` | `/api/orders/:id/cancel` | ✅ | Cancel a resting order (cancels on Gemini first) |
 | `GET` | `/api/portfolio/history?range=1W` | ✅ | Shared portfolio value snapshots |
 

@@ -1,5 +1,7 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import axios from "axios";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { toast } from "react-toastify";
 
 import WatchList from "./WatchList";
 import PricesContext from "./PricesContext";
@@ -8,6 +10,18 @@ import GeneralContext from "./GeneralContext";
 // react-router v7's entrypoint doesn't resolve under CRA's jest config, and
 // WatchList only needs useNavigate (for the chart action).
 vi.mock("react-router-dom", () => ({ useNavigate: () => vi.fn() }));
+
+vi.mock("axios", () => ({ default: { get: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
+vi.mock("react-toastify", () => ({ toast: { error: vi.fn() } }));
+const http = vi.mocked(axios);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  http.get.mockResolvedValue({ data: { symbols: [] } });
+  http.put.mockResolvedValue({ data: {} });
+  http.delete.mockResolvedValue({ data: {} });
+});
 
 // Chart.js needs a real canvas; the doughnut isn't under test here.
 vi.mock("./DoughnoutChart", () => ({
@@ -101,5 +115,107 @@ describe("WatchList trade actions", () => {
     const charts = screen.getAllByRole("button", { name: /chart/i });
     expect(charts[0]).toHaveAccessibleName(/BTC/i);
     expect(charts[1]).toHaveAccessibleName(/ETH/i);
+  });
+});
+
+describe("saved watchlist", () => {
+  const star = (base: string) => screen.getByRole("button", { name: `Save ${base} to my watchlist` });
+  const showSaved = () => fireEvent.click(screen.getByRole("radio", { name: "My watchlist" }));
+  const rows = () => screen.queryAllByRole("listitem").map((row) => row.querySelector(".symbol-name")!.textContent);
+  const loaded = () => waitFor(() => expect(star("BTC")).toBeEnabled());
+
+  test("shows what the server has saved, and only that in My watchlist", async () => {
+    http.get.mockResolvedValue({ data: { symbols: ["ETHUSD"] } });
+    renderWatchList();
+    expect(star("ETH")).toBeDisabled(); // not known yet, so it can't claim either way
+    await loaded();
+    expect(star("ETH")).toHaveAttribute("aria-pressed", "true");
+    expect(star("BTC")).toHaveAttribute("aria-pressed", "false");
+    expect(rows()).toEqual(["BTC", "ETH"]);
+    showSaved();
+    expect(rows()).toEqual(["ETH"]);
+  });
+
+  test("starring and unstarring are saved", async () => {
+    renderWatchList();
+    await loaded();
+    fireEvent.click(star("BTC"));
+    expect(star("BTC")).toHaveAttribute("aria-pressed", "true"); // before the server answers
+    expect(http.put.mock.calls[0][0]).toMatch(/\/api\/watchlist\/BTCUSD$/);
+    await act(async () => {});
+    fireEvent.click(star("BTC"));
+    expect(star("BTC")).toHaveAttribute("aria-pressed", "false");
+    expect(http.delete.mock.calls[0][0]).toMatch(/\/api\/watchlist\/BTCUSD$/);
+    await act(async () => {});
+  });
+
+  test("a change the server refuses is taken back and reported", async () => {
+    http.put.mockRejectedValue(new Error("offline"));
+    renderWatchList();
+    await loaded();
+    fireEvent.click(star("BTC"));
+    await waitFor(() => expect(star("BTC")).toHaveAttribute("aria-pressed", "false"));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
+  test("a second press waits for the first to be answered", async () => {
+    let answer = (_: unknown) => {};
+    http.put.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    renderWatchList();
+    await loaded();
+    fireEvent.click(star("BTC"));
+    fireEvent.click(star("BTC"));
+    expect(http.put).toHaveBeenCalledTimes(1);
+    expect(http.delete).not.toHaveBeenCalled();
+    await act(async () => answer({ data: {} }));
+    expect(star("BTC")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("removing a coin from My watchlist keeps the keyboard's place", async () => {
+    http.get.mockResolvedValue({ data: { symbols: ["BTCUSD"] } });
+    renderWatchList();
+    await loaded();
+    showSaved();
+    star("BTC").focus();
+    fireEvent.click(star("BTC"));
+    expect(rows()).toEqual([]);
+    expect(screen.getByRole("radio", { name: "My watchlist" })).toHaveFocus();
+    expect(screen.getByText(/no coins saved yet/i)).toBeInTheDocument();
+    await act(async () => {});
+  });
+
+  test("search works inside My watchlist", async () => {
+    http.get.mockResolvedValue({ data: { symbols: ["ETHUSD"] } });
+    renderWatchList();
+    await loaded();
+    showSaved();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "btc" } });
+    expect(rows()).toEqual([]);
+    expect(screen.getByText(/no coin in your watchlist matches/i)).toBeInTheDocument();
+  });
+
+  test("the chosen view is remembered, and a slow load doesn't look empty", async () => {
+    const first = renderWatchList();
+    await loaded();
+    showSaved();
+    first.unmount();
+    http.get.mockReturnValue(new Promise(() => {}));
+    renderWatchList();
+    expect(screen.getByRole("radio", { name: "My watchlist" })).toBeChecked();
+    expect(screen.getByText(/loading your watchlist/i)).toBeInTheDocument();
+  });
+
+  test("a failed load is tried again", async () => {
+    vi.useFakeTimers();
+    try {
+      http.get.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ data: { symbols: ["BTCUSD"] } });
+      renderWatchList();
+      await act(async () => {});
+      expect(star("BTC")).toBeDisabled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(star("BTC")).toHaveAttribute("aria-pressed", "true");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

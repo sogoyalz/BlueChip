@@ -23,6 +23,7 @@ import { startSnapshots } from "./services/snapshots";
 import { startSseBroadcast } from "./services/sse";
 import { authLimiter, generalLimiter } from "./middlewares/rateLimit";
 import accountRoute from "./routes/AccountRoute";
+import watchlistRoute from "./routes/WatchlistRoute";
 import { migrate } from "./migrations";
 import { installShutdownHandlers } from "./lifecycle";
 import { connectWithRetry, isApiReady, requireApiReady, setApiReady } from "./startup";
@@ -121,6 +122,7 @@ app.use("/", operationsRoute);
 app.use("/", orderRoute); // mounts /api/orders* (auth)
 app.use("/", portfolioRoute); // mounts /api/portfolio/history (auth)
 app.use("/", accountRoute); // mounts /api/holdings, /api/account (auth)
+app.use("/", watchlistRoute); // mounts /api/watchlist (auth)
 
 // Health check — also the keep-alive ping target so the free-tier host
 // doesn't sleep (which would pause order syncing and snapshots).
