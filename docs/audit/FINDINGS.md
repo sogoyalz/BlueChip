@@ -71,4 +71,5 @@ local server that never answers.
 | P2 | Resting orders are not reconciled while the free host sleeps | Always-on instance |
 | P2 | Alerts reach only the server log | Set `MONITORING_WEBHOOK_URL` |
 | P3 | Passwords can be reset with a saved recovery code, but not by email, and email addresses are not verified | Needs an email provider |
-| P3 | Development-only packages in the backend, dashboard and landing site have moderate advisories. None ship to users | Update when their parents do |
+| P3 | Jest still asks for `glob` and `minimatch` versions with advisories, so the backend pins patched ones. Tests only; neither ships to users | Remove the `overrides` in `backend/package.json` once Jest moves on |
+| P3 | 13 dashboard tests fail on Node 26, where `localStorage` is missing in the test environment. All pass on Node 22, which CI uses | Use the version in `.nvmrc` |
