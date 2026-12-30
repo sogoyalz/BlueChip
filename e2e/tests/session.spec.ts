@@ -16,9 +16,11 @@ async function signUp(page: Page) {
 
 test("a session that ended elsewhere sends the open dashboard to login", async ({ page, context }) => {
   await signUp(page);
+  const atLogin = page.waitForURL(/\/login/, { timeout: 15_000 });
   await context.clearCookies();
-  await page.getByRole("link", { name: "Orders", exact: true }).click();
-  await expect(page).toHaveURL(/\/login/);
+  // A background refresh can notice the ended session and redirect before the click lands.
+  await Promise.race([page.getByRole("link", { name: "Orders", exact: true }).click(), atLogin]);
+  await atLogin;
 });
 
 test("an unreachable server offers a retry rather than a login form", async ({ page }) => {
